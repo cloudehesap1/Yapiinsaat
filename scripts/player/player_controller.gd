@@ -179,12 +179,17 @@ func _scan_targets() -> void:
 		var it := n as Interactable
 		if it == null or not it.is_visible_in_tree():
 			continue
-		if not it.in_range(global_position):
-			continue
+		# El arabası iterken araba da erişim noktası sayılır (oyuncu 1.3 m arkada)
+		var probe := global_position
+		if not it.in_range(probe):
+			if cart != null and it.in_range(cart.global_position):
+				probe = cart.global_position
+			else:
+				continue
 		var act := it.get_action(self)
 		if act.is_empty():
 			continue
-		var score := it.range_score(global_position)
+		var score := it.range_score(probe)
 		if act.get("enabled", false):
 			score -= 10.0
 		if score < best_score:

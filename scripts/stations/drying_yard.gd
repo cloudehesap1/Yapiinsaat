@@ -147,8 +147,8 @@ func next_dry_in() -> float:
 ## Aktör yakınlığı: alanın dikdörtgenine yakın mı
 func in_range(pos: Vector3) -> bool:
 	var lp := global_transform.affine_inverse() * pos
-	var hx := COLS * DX * 0.5 + 1.0
-	var hz := rows * DZ * 0.5 + 1.0
+	var hx := COLS * DX * 0.5 + 1.2
+	var hz := rows * DZ * 0.5 + 1.2
 	return absf(lp.x) <= hx and absf(lp.z) <= hz
 
 

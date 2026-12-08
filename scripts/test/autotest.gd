@@ -417,6 +417,20 @@ func _phase2() -> void:
 	_log("Kayıttan sonra eski tuğla tekrar ödül vermez", not r0 and Game.money == m0, "")
 	_log("Yalnızca yaşlı usta var (yeniden açılış)", _humans() == 1, "")
 	await _shot("after_reload")
+	var ui2: UIManager = world.get("ui")
+	ui2.open_shop()
+	var icons_ok := true
+	for cat in Game.CATEGORIES:
+		ui2._shop_cat = cat
+		ui2._refresh_shop()
+		await _frames(8)
+		for card in ui2._shop_grid.get_children():
+			var trs := card.find_children("*", "TextureRect", true, false)
+			if trs.is_empty() or (trs[0] as TextureRect).texture == null:
+				icons_ok = false
+		await _shot("skills_%s" % str(cat).to_lower())
+	_log("Her yetenek kartında görsel var (12/12)", icons_ok, "")
+	ui2._close(ui2._shop)
 	(world.get("ui") as UIManager).open_pause()
 	await _frames(10)
 	await _shot("pause")

@@ -546,7 +546,7 @@ func is_modal_open() -> bool:
 
 # --- yetenek mağazası
 func _build_shop() -> void:
-	var r := _modal("Yetenekler", 1040, 640)
+	var r := _modal("Yetenekler", 1060, 660)
 	_shop = r[0]
 	var hb: HBoxContainer = r[2]
 	var mh := HBoxContainer.new()
@@ -598,24 +598,44 @@ func _refresh_shop() -> void:
 		var nm: String = sd["name"]
 		var lv := Game.skill(id)
 		var mx: int = sd["max"]
+		var cost := Game.skill_cost(id)
 		var card := PanelContainer.new()
 		card.add_theme_stylebox_override("panel", UITheme.box(Color(0.18, 0.13, 0.095, 0.95), UITheme.LINE_SOFT, 12, 1, 18))
-		card.custom_minimum_size = Vector2(316, 400)
+		card.custom_minimum_size = Vector2(322, 420)
 		_shop_grid.add_child(card)
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 8)
 		card.add_child(v)
-		UITheme.label(v, nm, 28, UITheme.TEXT, "title")
-		UITheme.pips(v, lv, mx)
-		UITheme.label(v, "Seviye %d / %d" % [lv, mx], 15, UITheme.TEXT_DIM, "semi")
+		# başlık: yetenek görseli + ad + seviye
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", 10)
+		v.add_child(head)
+		var icon := TextureRect.new()
+		icon.texture = load("res://assets/ui/skills/%s.png" % id)
+		icon.custom_minimum_size = Vector2(116, 116)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if cost >= 0 and Game.money < cost:
+			icon.modulate = Color(0.82, 0.8, 0.78)
+		head.add_child(icon)
+		var hv := VBoxContainer.new()
+		hv.add_theme_constant_override("separation", 6)
+		hv.alignment = BoxContainer.ALIGNMENT_CENTER
+		hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		head.add_child(hv)
+		var nl := UITheme.label(hv, nm, 25, UITheme.TEXT, "title")
+		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nl.custom_minimum_size = Vector2(150, 0)
+		UITheme.pips(hv, lv, mx)
+		UITheme.label(hv, ("Seviye %d / %d" % [lv, mx]) if cost >= 0 else "En üst seviye", 15, UITheme.TEXT_DIM if cost >= 0 else UITheme.GOLD, "semi")
 		var d := UITheme.label(v, str(sd["desc"]), 17, UITheme.TEXT_DIM)
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.custom_minimum_size = Vector2(270, 72)
+		d.custom_minimum_size = Vector2(270, 60)
 		var sp := Control.new()
 		sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		v.add_child(sp)
 		UITheme.label(v, "Şu an:  " + Game.skill_effect(id, lv), 17, UITheme.TEXT, "semi")
-		var cost := Game.skill_cost(id)
 		if cost >= 0:
 			UITheme.label(v, "Sonraki:  " + Game.skill_effect(id, lv + 1), 17, UITheme.OK, "semi")
 		var buy := func():

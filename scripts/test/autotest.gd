@@ -154,7 +154,7 @@ func _run() -> void:
 
 func _phase1() -> void:
 	var rig := p.rig
-	var lib := rig.lib if rig != null else null
+	var lib: AnimLibrary = rig.lib if rig != null else null
 	_log("Karakter: Mixamo FBX yüklendi", rig != null and rig.ok and lib != null and lib.missing.is_empty(),
 		"kemik=%d, eksik=%s, ölçek=%.4f, klip=%d" % [rig.skeleton.get_bone_count() if rig != null and rig.skeleton != null else -1,
 		str(lib.missing) if lib != null else "?", rig.world_scale if rig != null else 0.0, lib.library.get_animation_list().size() if lib != null else 0])

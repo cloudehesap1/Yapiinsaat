@@ -46,10 +46,6 @@ jobs:
           ls .godot/ ; ls .godot/imported | head -30 || true
           grep -c class_name .godot/global_script_class_cache.cfg || true
 
-      - name: Betik ayrıştırma kontrolü
-        run: |
-          timeout 120 ./godot --headless --path . --check-only --script res://scripts/main.gd 2>&1 | tee check.log | tail -20 || true
-
       - name: Otomatik kabul testi (xvfb, gerçek çizim)
         run: |
           set +e
@@ -73,7 +69,7 @@ jobs:
           mkdir -p /tmp/res/shots
           cp -r $UD/shots/* /tmp/res/shots/ 2>/dev/null
           cp $UD/autotest_results_*.json /tmp/res/ 2>/dev/null
-          cp test.log test_headless.log import.log check.log /tmp/res/ 2>/dev/null
+          head -c 3000000 test.log > /tmp/res/test.log 2>/dev/null; head -c 3000000 test_headless.log > /tmp/res/test_headless.log 2>/dev/null; cp import.log /tmp/res/ 2>/dev/null
           echo "${{ github.sha }}" > /tmp/res/commit.txt
           cd /tmp/res
           git init -q

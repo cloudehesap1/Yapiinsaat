@@ -185,7 +185,7 @@ func _scan_targets() -> void:
 			best_score = score
 			best = it
 			best_act = act
-	var changed := best != current_target or best_act.get("label", "") != current_action.get("label", "") or best_act.get("enabled", false) != current_action.get("enabled", false)
+	var changed: bool = best != current_target or best_act.get("label", "") != current_action.get("label", "") or best_act.get("enabled", false) != current_action.get("enabled", false)
 	current_target = best
 	current_action = best_act
 	if changed:

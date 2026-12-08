@@ -5,6 +5,9 @@ extends Interactable
 ## yükseltilmiş taş bilezik ve kiremitli çatı (3). Seviye arttıkça kova daha çok su
 ## alır ve çekiş hızlanır.
 
+var _stream: MeshInstance3D
+var _pour_actor: Actor = null
+var _pour_t := 0.0
 var _vis: Node3D
 var _rope_bucket: Node3D
 var _drum: Node3D
@@ -85,9 +88,54 @@ func _set_bucket_height(k: float) -> void:
 	_rope.position = Vector3(0, y + 0.15 + rl * 0.5, 0)
 
 
-func _process(_d: float) -> void:
+func _process(d: float) -> void:
 	if Game.skill("kuyu") != _built_lv:
 		_rebuild()
+	_update_pour(d)
+
+
+func _update_pour(d: float) -> void:
+	if _stream == null:
+		_stream = MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.03
+		cm.bottom_radius = 0.05
+		cm.height = 1.0
+		cm.radial_segments = 10
+		cm.rings = 3
+		_stream.mesh = cm
+		_stream.material_override = Vis.water_material("flow")
+		_stream.top_level = true
+		_stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_stream)
+	var a := _pour_actor
+	var active := _pour_t > 0.0 and a != null and is_instance_valid(a) and a.anim.action == "draw_water" and a.inv._tray != null
+	if not active:
+		_stream.visible = false
+		if _rope_bucket != null and _rope_bucket.rotation != Vector3.ZERO:
+			_rope_bucket.rotation = Vector3.ZERO
+		if _pour_t <= 0.0:
+			_pour_actor = null
+		_pour_t = maxf(0.0, _pour_t - d)
+		return
+	_pour_t -= d
+	# kuyu kovasını ustaya doğru eğ
+	var to_a := _vis.to_local(a.global_position)
+	to_a.y = 0.0
+	var yaw := atan2(-to_a.x, -to_a.z) + PI
+	_rope_bucket.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, deg_to_rad(70.0))
+	var top: Vector3 = _rope_bucket.global_transform * Vector3(0, 0.12, 0.16)
+	var bottom: Vector3 = (a.inv._tray as Node3D).global_transform * Vector3(0, 0.17, 0)
+	var dv := top - bottom
+	var ln := maxf(dv.length(), 0.05)
+	var y := dv / ln
+	var x := y.cross(Vector3.FORWARD)
+	if x.length() < 0.01:
+		x = y.cross(Vector3.RIGHT)
+	x = x.normalized()
+	var z := x.cross(y).normalized()
+	_stream.global_transform = Transform3D(Basis(x, y * ln, z), (top + bottom) * 0.5)
+	_stream.visible = true
 
 
 static func needs_bucket(a: Actor) -> bool:
@@ -113,15 +161,26 @@ func do_action(a: Actor, id: String) -> void:
 	var spd := Game.action_speed("draw_water") * a.action_mult()
 	var lift := func():
 		var tw := create_tween()
-		tw.tween_method(_set_bucket_height, 0.0, 1.0, 1.9 / spd)
+		tw.tween_method(_set_bucket_height, 0.0, 1.0, 2.2 / spd)
 		var rot := func(v: float): _drum.rotation.x = v
-		tw.parallel().tween_method(rot, 0.0, -TAU * 2.2, 1.9 / spd)
+		tw.parallel().tween_method(rot, 0.0, -TAU * 2.2, 2.2 / spd)
 		Sfx.play("water_draw", global_position, -6.0)
-	var commit := func():
+	# kuyu kovası eğilir, su ustanın kovasına akar; kova yavaş yavaş dolar
+	var pour := func():
 		a.inv.set_load(BrickInventory.Kind.WATER, Game.water_per_trip())
+		a.inv.mud_amount = 0.0
+		_pour_actor = a
+		_pour_t = 0.46 / spd
+		var tw2 := create_tween()
+		tw2.tween_property(a.inv, "mud_amount", 1.0, 0.4 / spd)
+		Sfx.play("pour", global_position, -8.0, 0.2)
+	var commit := func():
+		if a.inv.kind != BrickInventory.Kind.WATER:
+			a.inv.set_load(BrickInventory.Kind.WATER, Game.water_per_trip())
+		a.inv.mud_amount = 1.0
+		_pour_t = 0.0
 		_set_bucket_height(0.0)
-		Sfx.play("pour", global_position, -12.0, 0.2)
-	a.start_action("draw_water", 2.25, commit, [[0.2, lift]])
+	a.start_action("draw_water", 2.9, commit, [[0.2, lift], [2.42, pour]])
 
 
 func work_point(from: Vector3) -> Vector3:

@@ -113,7 +113,7 @@ func _walk_to(target: Vector3, mag := 1.0, stop := 0.9, timeout := 25.0) -> bool
 	return ok
 
 
-var _watch_stream: MixTrough = null
+var _watch_stream: Node = null
 var _stream_seen := false
 
 
@@ -138,9 +138,9 @@ func _do_interact(expect_target: Node, expect_anims: Array, label: String) -> bo
 	while (p.anim.is_busy() or _followup_pending()) and t < 10.0:
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
-		if _watch_stream != null and not _stream_seen and _watch_stream._stream.visible:
+		if _watch_stream != null and not _stream_seen and _watch_stream.get("_stream") != null and (_watch_stream.get("_stream") as Node3D).visible:
 			_stream_seen = true
-			await _shot("water_pour")
+			await _shot("well_pour" if _watch_stream is Well else "water_pour")
 	await _frames(10)
 	var seen := []
 	for a in expect_anims:
@@ -254,10 +254,15 @@ func _phase1() -> void:
 	await _frames(10)
 	_log("Eğitim 1 → 2 (Kuyudan su çek)", Game.has_bucket and tut.step() == 1, "")
 	# --- 2: su
+	_watch_stream = well
+	_stream_seen = false
 	await _go_use(well, ["draw_water"], "Kuyudan ip çekerek su alır")
+	_watch_stream = null
+	_log("Kuyu kovasından ustanın kovasına su akar", _stream_seen, "")
 	_log("Kovada su", p.inv.kind == BrickInventory.Kind.WATER and p.inv.count == Game.water_per_trip(), "su=%d" % p.inv.count)
 	await _shot("water_bucket")
 	_watch_stream = tr
+	_stream_seen = false
 	await _go_use(tr, ["pour_mud"], "Suyu tekneye döker")
 	_watch_stream = null
 	_log("Su kovadan akarak tekneye dökülür (akan su sütunu)", _stream_seen, "")

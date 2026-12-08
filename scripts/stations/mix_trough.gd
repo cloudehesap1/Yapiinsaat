@@ -101,7 +101,7 @@ func _rebuild() -> void:
 	_soil_mound = Vis.sphere(_vis, 0.6, Vector3(-0.55, 0.06, -0.45), Vis.mat(Color(0.5, 0.37, 0.24), 1.0), Vector3(1.0, 0.4, 0.9), 12)
 	_water = MeshInstance3D.new()
 	var wp := PlaneMesh.new()
-	wp.size = Vector2(1.2, 1.1)
+	wp.size = Vector2(SIZE - 0.04, SIZE - 0.04)
 	_water.mesh = wp
 	_water_mat = Vis.water_material("still").duplicate() as ShaderMaterial
 	_water.material_override = _water_mat
@@ -119,7 +119,7 @@ func _rebuild() -> void:
 	_stream.visible = false
 	_stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_stream)
-	_water.position = Vector3(0.55, 0.09, 0.5)
+	_water.position = Vector3(0, 0.09, 0)
 	_vis.add_child(_water)
 	_straw_bits = Node3D.new()
 	_vis.add_child(_straw_bits)
@@ -153,8 +153,9 @@ func _refresh() -> void:
 	_soil_mound.position.y = 0.06 + 0.2 * m
 	var w := 0.0 if menu_preview else float(water) / c
 	_water.visible = w > 0.001
-	_water.scale = Vector3(0.6 + 0.6 * w, 1, 0.6 + 0.6 * w)
-	_water.position.y = 0.1 + 0.2 * m + 0.04 * w
+	# su teknenin tabanını baştan başa kaplar; miktar arttıkça seviye yükselir
+	_water.scale = Vector3.ONE
+	_water.position.y = 0.105 + 0.2 * m + 0.11 * w
 	_straw_bits.visible = straw > 0 and not menu_preview
 	for i in range(_straw_bits.get_child_count()):
 		var ch := _straw_bits.get_child(i) as Node3D

@@ -535,6 +535,8 @@ func _build_guide_arrow() -> void:
 	shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	shadow_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	shadow_mat.no_depth_test = true
+	shadow_mat.render_priority = 10
 	var fg := _chevron_mesh(1.3)
 	var bg := _chevron_mesh(1.55)
 	for i in range(3):
@@ -554,6 +556,8 @@ func _build_guide_arrow() -> void:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.no_depth_test = true
+		m.render_priority = 11
 		mi.material_override = m
 		mi.position = Vector3(0, 0.045, 0)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -577,7 +581,7 @@ func _update_guide(delta: float) -> void:
 	_guide_dir = _guide_dir.slerp(dir, 1.0 - exp(-12.0 * delta)) if _guide_dir.length() > 0.5 else dir
 	var f := _guide_dir.normalized()
 	_guide.visible = true
-	var pos := player.global_position + f * 1.25 + Vector3(0, 0.2, 0)
+	var pos := player.global_position + f * 1.4 + Vector3(0, 0.22, 0)
 	# Ok başları hedefi gösterir; yüzleri kameraya dönük kalır (her açıdan okunur)
 	var cam := get_viewport().get_camera_3d()
 	var n := Vector3.UP

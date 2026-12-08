@@ -609,7 +609,7 @@ func _refresh_shop() -> void:
 		# üstte büyük yetenek görseli, altında ad ve seviye
 		var icon := TextureRect.new()
 		icon.texture = load("res://assets/ui/skills/%s.png" % id)
-		icon.custom_minimum_size = Vector2(0, 132)
+		icon.custom_minimum_size = Vector2(0, 178)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE

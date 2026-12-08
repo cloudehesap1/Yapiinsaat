@@ -51,6 +51,19 @@ var _modal_open := false
 var _bubble: PanelContainer
 var _bubble_lbl: Label
 var _bubble_text := ""
+var _tags_root: Control
+var _tag_pool: Array = []          # PanelContainer
+var _hud_blockers: Array = []      # etiketlerin girmeyeceği HUD parçaları
+var _pop_pool: Array = []          # +1 akçe yazıları
+var _pop_i := 0
+var _waypoint: WaypointMark
+var _reason_pill: PanelContainer
+var _toast_pill: PanelContainer
+var _task_panel: PanelContainer
+var _task_pips: StepPips
+var _proj_stage: Label
+var _letterbox: Control
+var _letter_title: Label
 
 var _buttons: Array = []     # [Control, Callable]
 var _touch_btn := {}         # index -> Control
@@ -152,6 +165,17 @@ func _hbox(parent: Control, sep := 8) -> HBoxContainer:
 
 
 func _build_hud() -> void:
+	# --- dünya etiketleri (panellerin arkasında kalır)
+	_tags_root = Control.new()
+	_tags_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_tags_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_child(_tags_root)
+	_waypoint = WaypointMark.new()
+	_waypoint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_waypoint.size = Vector2(1, 1)
+	_waypoint.visible = false
+	_hud.add_child(_waypoint)
+	_waypoint.setup()
 	# --- sol üst: akçe + seviye
 	var mp := _panel(_hud)
 	_anchor(mp, 0, 0, 16, 12, 250, 70)
@@ -162,29 +186,41 @@ func _build_hud() -> void:
 	var unit := UITheme.label(mh, "AKÇE", 13, UITheme.TEXT_DIM, "caps")
 	unit.size_flags_vertical = Control.SIZE_SHRINK_END
 	_level_lbl = UITheme.label(mv, "", 14, UITheme.TEXT_DIM, "medium")
-	# --- sol: görev kartı
-	var tp := _panel(_hud)
-	_anchor(tp, 0, 0, 16, 96, 380, 110)
-	var tv := _vbox(tp, 2)
-	_task_head = UITheme.label(tv, "GÖREV", 12, Color(0.9, 0.72, 0.45), "caps")
+	_hud_blockers.append(mp)
+	# --- sol: ilk adımlar / sıradaki iş kartı
+	_task_panel = _panel(_hud)
+	_anchor(_task_panel, 0, 0, 16, 94, 372, 104)
+	var tv := _vbox(_task_panel, 3)
+	var th := _hbox(tv, 10)
+	_task_head = UITheme.label(th, "İLK ADIMLAR", 12, Color(0.9, 0.72, 0.45), "caps")
+	_task_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_task_pips = StepPips.new()
+	_task_pips.custom_minimum_size = Vector2(120, 12)
+	_task_pips.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_task_pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	th.add_child(_task_pips)
 	_task_title = UITheme.label(tv, "", 19, UITheme.TEXT, "title")
 	_task_desc = UITheme.label(tv, "", 15, UITheme.TEXT_DIM)
 	_task_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_task_desc.custom_minimum_size = Vector2(350, 0)
-	# --- üst orta: proje
+	_task_desc.custom_minimum_size = Vector2(342, 0)
+	_hud_blockers.append(_task_panel)
+	# --- üst orta: kerpiç ev ilerlemesi
 	var pp := _panel(_hud)
-	_anchor(pp, 0.5, 0, -250, 12, 500, 84)
-	var pv := _vbox(pp, 4)
-	var ph := _hbox(pv, 8)
-	_proj_title = UITheme.label(ph, "", 18, UITheme.TEXT, "title")
-	_proj_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_proj_row = UITheme.label(ph, "", 12, UITheme.TEXT_DIM, "caps")
+	_anchor(pp, 0.5, 0, -250, 12, 500, 80)
+	var pv := _vbox(pp, 5)
+	var ph := _hbox(pv, 10)
+	_proj_title = UITheme.label(ph, "KERPİÇ EV", 17, UITheme.TEXT, "title")
+	_proj_stage = UITheme.label(ph, "", 12, Color(0.9, 0.72, 0.45), "caps")
+	_proj_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_proj_stage.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_proj_row = UITheme.label(ph, "", 17, UITheme.GOLD, "title")
 	_proj_bar = ProgressBar.new()
-	_proj_bar.custom_minimum_size = Vector2(460, 10)
+	_proj_bar.custom_minimum_size = Vector2(460, 8)
 	_proj_bar.show_percentage = false
 	_proj_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pv.add_child(_proj_bar)
 	_proj_info = UITheme.label(pv, "", 14, UITheme.TEXT_DIM)
+	_hud_blockers.append(pp)
 	# --- sağ üst: yetenekler + duraklat
 	_skills_btn = _touch_button("Yetenekler", Vector2(170, 56), 1, 0, Vector2(-262, 14), open_shop, 21, false)
 	_skills_dot = Panel.new()
@@ -198,20 +234,32 @@ func _build_hud() -> void:
 	_skills_btn.add_child(_skills_dot)
 	_pause_btn = _touch_button("II", Vector2(64, 56), 1, 0, Vector2(-82, 14), open_pause, 22, false)
 	# --- sağ: üretim durumu
-	var prp := _panel(_hud, Color(0.1, 0.075, 0.055, 0.7))
+	var prp := _panel(_hud)
 	_anchor(prp, 1, 0, -352, 80, 336, 64)
 	_prod_lbl = UITheme.label(prp, "", 14, UITheme.TEXT_DIM, "medium")
+	_hud_blockers.append(prp)
 	# --- yakınlaştırma
 	_touch_button("+", Vector2(56, 56), 1, 0, Vector2(-72, 160), func(): player.zoom_camera(0.85), 30)
 	_touch_button("−", Vector2(56, 56), 1, 0, Vector2(-72, 224), func(): player.zoom_camera(1.18), 30)
 	# --- sağ alt: etkileşim / bırak / koş
 	_action_btn = _touch_button("", Vector2(196, 196), 1, 1, Vector2(-226, -226), _on_action, 24)
 	_action_lbl = _action_btn.get_meta("label")
-	_reason_lbl = UITheme.label(_hud, "", 18, Color(1.0, 0.8, 0.6))
-	_anchor(_reason_lbl, 1, 1, -600, -300, 580, 60)
-	_reason_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_reason_lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_reason_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_reason_pill = PanelContainer.new()
+	_reason_pill.add_theme_stylebox_override("panel", UITheme.box(Color(0.1, 0.07, 0.05, 0.94), Color(0.95, 0.66, 0.4, 0.8), 18, 1, 16))
+	_reason_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_reason_pill.anchor_left = 1.0
+	_reason_pill.anchor_right = 1.0
+	_reason_pill.anchor_top = 1.0
+	_reason_pill.anchor_bottom = 1.0
+	_reason_pill.offset_right = -30
+	_reason_pill.offset_bottom = -284
+	_reason_pill.offset_left = -60
+	_reason_pill.offset_top = -320
+	_reason_pill.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_reason_pill.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_reason_pill.visible = false
+	_hud.add_child(_reason_pill)
+	_reason_lbl = UITheme.label(_reason_pill, "", 16, Color(1.0, 0.86, 0.7), "medium")
 	_drop_btn = _touch_button("Bırak", Vector2(112, 112), 1, 1, Vector2(-356, -138), _on_drop, 20)
 	_drop_lbl = _drop_btn.get_meta("label")
 	_sprint_btn = _touch_button("Koş", Vector2(100, 100), 1, 1, Vector2(-350, -268), _on_sprint, 20)
@@ -227,6 +275,9 @@ func _build_hud() -> void:
 	_carry_bar.show_percentage = false
 	_carry_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cv.add_child(_carry_bar)
+	_hud_blockers.append(cp)
+	for b2 in _buttons:
+		_hud_blockers.append(b2[0])
 	# --- joystick
 	_joy_base = Panel.new()
 	_joy_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -239,20 +290,73 @@ func _build_hud() -> void:
 	_joy_knob.add_theme_stylebox_override("panel", UITheme.box(Color(0.9, 0.76, 0.52, 0.7), Color(1, 0.97, 0.9, 0.8), 40, 2, 0))
 	_hud.add_child(_joy_knob)
 	_reset_joystick()
-	# --- bildirim ve görev bandı
-	_toast_lbl = UITheme.label(_hud, "", 19, Color(1, 0.95, 0.8), "semi")
-	_anchor(_toast_lbl, 0.5, 0, -380, 214, 760, 40)
+	# --- bildirim kutusu ve bant
+	_toast_pill = PanelContainer.new()
+	_toast_pill.add_theme_stylebox_override("panel", UITheme.box(Color(0.1, 0.075, 0.05, 0.93), UITheme.LINE_SOFT, 18, 1, 18))
+	_toast_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_anchor(_toast_pill, 0.5, 0, -40, 160, 80, 36)
+	_toast_pill.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_toast_pill.visible = false
+	_hud.add_child(_toast_pill)
+	_toast_lbl = UITheme.label(_toast_pill, "", 17, Color(1, 0.95, 0.84), "medium")
 	_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_banner = PanelContainer.new()
-	_banner.add_theme_stylebox_override("panel", UITheme.box(Color(0.16, 0.12, 0.07, 0.92), UITheme.GOLD, 10, 1, 18))
+	_banner.add_theme_stylebox_override("panel", UITheme.box(Color(0.16, 0.12, 0.07, 0.95), UITheme.GOLD, 12, 1, 20))
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_anchor(_banner, 0.5, 0, -260, 156, 520, 52)
+	_anchor(_banner, 0.5, 0, -60, 104, 120, 46)
+	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_banner.visible = false
 	_hud.add_child(_banner)
 	_banner_lbl = UITheme.label(_banner, "", 17, UITheme.TEXT, "title_semi")
 	_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_build_bubble()
+	_build_letterbox()
+
+
+func _build_letterbox() -> void:
+	_letterbox = Control.new()
+	_letterbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_letterbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_letterbox.visible = false
+	_root.add_child(_letterbox)
+	for top in [true, false]:
+		var bar := ColorRect.new()
+		bar.color = Color(0.02, 0.015, 0.01, 1.0)
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bar.anchor_right = 1.0
+		if top:
+			bar.anchor_bottom = 0.0
+			bar.offset_bottom = 74
+		else:
+			bar.anchor_top = 1.0
+			bar.anchor_bottom = 1.0
+			bar.offset_top = -74
+		_letterbox.add_child(bar)
+	_letter_title = UITheme.label(_letterbox, "", 30, Color(0.98, 0.9, 0.74), "display")
+	_letter_title.anchor_left = 0.0
+	_letter_title.anchor_right = 1.0
+	_letter_title.anchor_top = 1.0
+	_letter_title.anchor_bottom = 1.0
+	_letter_title.offset_top = -60
+	_letter_title.offset_bottom = -14
+	_letter_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_letter_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
+
+func show_letterbox(on: bool, title: String) -> void:
+	_letterbox.visible = true
+	_letter_title.text = title
+	var tw := _letterbox.create_tween()
+	if on:
+		_letterbox.modulate.a = 0.0
+		tw.tween_property(_letterbox, "modulate:a", 1.0, 0.6)
+		_letter_title.modulate.a = 0.0
+		tw.tween_interval(1.4)
+		tw.tween_property(_letter_title, "modulate:a", 1.0, 0.8)
+	else:
+		tw.tween_property(_letterbox, "modulate:a", 0.0, 0.4)
+		var hide := func(): _letterbox.visible = false
+		tw.tween_callback(hide)
 
 
 ## Ustanın başının üstündeki konuşma baloncuğu (yeni başlayanlara ne yapacağını söyler)
@@ -429,7 +533,7 @@ func _on_action() -> void:
 	if player.interact():
 		return
 	if player.current_target == null:
-		show_toast("Yakında etkileşilecek bir şey yok — sarı oku takip et")
+		show_toast("Yakında yapılacak bir iş yok — yerdeki oku takip et")
 
 
 func _on_drop() -> void:
@@ -445,9 +549,13 @@ func _process(delta: float) -> void:
 	if player == null or not _hud.visible:
 		return
 	_update_bubble()
+	_update_tags(delta)
+	_update_waypoint()
 	if _toast_t > 0.0:
 		_toast_t -= delta
-		_toast_lbl.modulate.a = clampf(_toast_t, 0.0, 1.0)
+		_toast_pill.modulate.a = clampf(_toast_t * 2.0, 0.0, 1.0)
+		if _toast_t <= 0.0:
+			_toast_pill.visible = false
 	# etkileşim butonu
 	var act := player.current_action
 	if player.anim.is_busy():
@@ -463,6 +571,7 @@ func _process(delta: float) -> void:
 		var en: bool = act.get("enabled", false)
 		_action_btn.modulate.a = 1.0 if en else 0.55
 		_reason_lbl.text = "" if en else str(act.get("reason", ""))
+	_set_reason(_reason_lbl.text)
 	# bırak / koş
 	if player.cart != null:
 		_drop_lbl.text = "Arabayı\nBırak"
@@ -494,26 +603,32 @@ func _process(delta: float) -> void:
 	# proje
 	var site: ConstructionSite = world.call("active_site")
 	if site != null:
-		_proj_title.text = "%d/10 · %s" % [site.index + 1, site.bp.title]
-		_proj_row.text = "SIRA %d / %d" % [mini(site.current_row() + 1, site.bp.rows), site.bp.rows]
+		_proj_title.text = "KERPİÇ EV"
+		_proj_stage.text = "·  %s" % site.stage_title()
+		_proj_row.text = "%%%d" % int(floor(site.progress() * 100.0))
 		_proj_bar.max_value = site.total()
 		_proj_bar.value = site.placed
 		var stock := site.stock[0] + site.stock[1]
-		var need := site.total() - site.delivered[0] - site.delivered[1]
-		_proj_info.text = "%d / %d tuğla yerleşti  ·  stokta %d  ·  gereken %d" % [site.placed, site.total(), stock, maxi(0, need)]
+		_proj_info.text = "Duvar %.1f / %.1f m   ·   %d / %d tuğla   ·   stokta %d" % [site.built_height(), site.bp.size.y, site.placed, site.total(), stock]
 	else:
-		_proj_title.text = "Tüm projeler tamamlandı"
-		_proj_row.text = ""
-		_proj_info.text = "Büyük usta oldun!"
+		_proj_title.text = "KERPİÇ EV"
+		_proj_stage.text = "·  TAMAMLANDI"
+		_proj_row.text = "%100"
+		_proj_bar.max_value = 1
+		_proj_bar.value = 1
+		_proj_info.text = "Dört duvar, kapı, pencereler ve dam — ellerine sağlık, usta!"
 	# görev kartı
 	var tut: Tutorial = world.get("tutorial")
 	if tut != null and tut.active():
-		_task_head.text = "GÖREV %d / %d" % [tut.step() + 1, Tutorial.TITLES.size()]
+		_task_head.text = "İLK ADIMLAR  ·  %d / %d" % [tut.step() + 1, Tutorial.TITLES.size()]
+		_task_pips.visible = true
+		_task_pips.set_state(tut.step(), Tutorial.TITLES.size())
 		_task_title.text = tut.title()
 		_task_desc.text = tut.desc()
 	else:
 		_task_head.text = "SIRADAKİ İŞ"
-		_task_title.text = site.bp.title if site != null else "Serbest çalışma"
+		_task_pips.visible = false
+		_task_title.text = "Kerpiç evi bitir" if site != null else "Serbest çalışma"
 		_task_desc.text = str(world.call("objective_text"))
 	# üretim durumu
 	var yard: DryingYard = world.get("yard")
@@ -562,11 +677,41 @@ func pulse_money() -> void:
 func show_toast(t: String) -> void:
 	_toast_lbl.text = t
 	_toast_t = 3.2
-	_toast_lbl.modulate.a = 1.0
+	_toast_pill.visible = true
+	_toast_pill.modulate.a = 1.0
+	_toast_pill.reset_size()
+	_toast_pill.offset_left = -_toast_pill.size.x * 0.5
+	_toast_pill.offset_right = _toast_pill.size.x * 0.5
+
+
+func _set_reason(t: String) -> void:
+	if t == "":
+		_reason_pill.visible = false
+		return
+	if not _reason_pill.visible or _reason_pill.get_meta("t", "") != t:
+		_reason_pill.set_meta("t", t)
+		_reason_pill.visible = true
+		_reason_pill.reset_size()
+		_reason_pill.offset_left = _reason_pill.offset_right - _reason_pill.size.x
+		_reason_pill.offset_top = _reason_pill.offset_bottom - _reason_pill.size.y
 
 
 func _on_task_done(_s: int, title: String) -> void:
-	_banner_lbl.text = "✓  Görev tamamlandı: %s" % title
+	_show_banner("✓   %s" % title)
+
+
+func show_stage_banner(stage_name: String, st: int, bonus: int) -> void:
+	var t := "EVRE %d / %d   ·   %s" % [st + 1, ConstructionBlueprint.STAGES.size(), stage_name]
+	if bonus > 0:
+		t += "   ·   +%d akçe" % bonus
+	_show_banner(t)
+
+
+func _show_banner(text: String) -> void:
+	_banner_lbl.text = text
+	_banner.reset_size()
+	_banner.offset_left = -_banner.size.x * 0.5
+	_banner.offset_right = _banner.size.x * 0.5
 	_banner.visible = true
 	_banner.modulate.a = 0.0
 	var tw := _banner.create_tween()
@@ -653,7 +798,7 @@ func _build_shop() -> void:
 	_shop_grid.add_theme_constant_override("separation", 16)
 	_shop_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(_shop_grid)
-	var hint := UITheme.label(vb, "Akçe: inşaatta yerine oturan her tuğla 1 akçe · proje bitince tamamlama bonusu", 14, UITheme.TEXT_DIM)
+	var hint := UITheme.label(vb, "Akçe: duvara oturan her tuğla 1 akçe · her inşaat evresinde ve ev bitince bonus", 14, UITheme.TEXT_DIM)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
@@ -807,41 +952,259 @@ func open_pause() -> void:
 	_open(_pause)
 
 
-# --- proje tamamlandı
+# --- ev tamamlandı
 func _build_done() -> void:
-	var r := _modal("Yapı Tamamlandı", 760, 470)
+	var r := _modal("Tebrikler, Usta!", 760, 500)
 	_done_panel = r[0]
 	var vb: VBoxContainer = r[1]
 	_done_box = VBoxContainer.new()
-	_done_box.add_theme_constant_override("separation", 8)
+	_done_box.add_theme_constant_override("separation", 9)
 	_done_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(_done_box)
 	var hb := HBoxContainer.new()
 	hb.alignment = BoxContainer.ALIGNMENT_END
 	hb.add_theme_constant_override("separation", 14)
 	vb.add_child(hb)
-	var to_shop := func(): open_shop()
+	var to_menu := func(): world.call("return_to_menu")
 	var cont := func(): _close(_done_panel)
-	UITheme.button(hb, "Yeteneklere Göz At", to_shop, Vector2(260, 58))
+	UITheme.button(hb, "Ana Menü", to_menu, Vector2(200, 58))
 	UITheme.button(hb, "Devam Et", cont, Vector2(200, 58))
 
 
-func show_completed(title: String, bonus: int, xp_gain: int, next_title: String, bricks := 0) -> void:
+func show_completed(title: String, bonus: int, xp_gain: int, _next_title: String, bricks := 0) -> void:
 	for c in _done_box.get_children():
 		c.queue_free()
-	UITheme.label(_done_box, title, 24, UITheme.GOLD, "title")
+	UITheme.label(_done_box, "%s tamamlandı" % title, 26, UITheme.GOLD, "title")
+	var sub := UITheme.label(_done_box, "Dört duvar sıra sıra yükseldi; lentolar, kapı, pencereler ve toprak dam yerinde.", 16, UITheme.TEXT_DIM)
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var sec := int(Game.stats.get("play_time", 0.0))
 	var rows := [
-		["Yerleşen tuğlalardan kazanılan", "+%d akçe" % bricks],
+		["Örülen kerpiç", "%d tuğla" % bricks],
+		["Tuğlalardan kazanılan", "+%d akçe" % bricks],
 		["Tamamlama bonusu", "+%d akçe" % bonus],
-		["Tecrübe", "+%d TP" % xp_gain],
-		["Usta seviyesi", "%d" % Game.level()],
+		["Tecrübe", "+%d TP  ·  Usta seviyesi %d" % [xp_gain, Game.level()]],
+		["Toplam süre", "%d sa %02d dk" % [sec / 3600, (sec / 60) % 60] if sec >= 3600 else "%d dk %02d sn" % [sec / 60, sec % 60]],
 	]
 	for rw in rows:
 		var h := HBoxContainer.new()
 		_done_box.add_child(h)
-		var a := UITheme.label(h, str(rw[0]), 20, UITheme.TEXT_DIM)
-		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		UITheme.label(h, str(rw[1]), 20, UITheme.TEXT, "semi")
-	var nt := ("Sıradaki proje: %s" % next_title) if next_title != "" else "Tüm projeler bitti — büyük usta oldun!"
-	UITheme.label(_done_box, nt, 21, UITheme.OK, "semi")
+		var a2 := UITheme.label(h, str(rw[0]), 19, UITheme.TEXT_DIM)
+		a2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UITheme.label(h, str(rw[1]), 19, UITheme.TEXT, "semi")
+	var nt := UITheme.label(_done_box, "Yakında: çalışan ustalar ve yeni yapılar.", 17, UITheme.OK, "medium")
+	nt.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_open(_done_panel)
+
+
+# ------------------------------------------------------------------ dünya etiketleri
+func _tag_style(info: bool) -> StyleBoxFlat:
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.09, 0.065, 0.045, 0.84) if not info else Color(0.16, 0.115, 0.06, 0.9)
+	st.border_color = Color(0.86, 0.68, 0.42, 0.55) if not info else Color(0.95, 0.76, 0.42, 0.8)
+	st.set_border_width_all(1)
+	st.set_corner_radius_all(13)
+	st.content_margin_left = 12
+	st.content_margin_right = 12
+	st.content_margin_top = 4
+	st.content_margin_bottom = 5
+	st.shadow_color = Color(0, 0, 0, 0.22)
+	st.shadow_size = 4
+	st.anti_aliasing = true
+	return st
+
+
+func _get_tag(i: int) -> PanelContainer:
+	while _tag_pool.size() <= i:
+		var pc := PanelContainer.new()
+		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_tags_root.add_child(pc)
+		var l := UITheme.label(pc, "", 13, Color(0.98, 0.92, 0.8), "caps")
+		l.remove_theme_color_override("font_shadow_color")
+		pc.set_meta("l", l)
+		pc.set_meta("kind", "")
+		pc.set_meta("a", 0.0)
+		_tag_pool.append(pc)
+	return _tag_pool[i]
+
+
+func _update_tags(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	var used := 0
+	if cam != null and not _modal_open:
+		var pp := player.global_position
+		var blockers: Array[Rect2] = []
+		for b in _hud_blockers:
+			var c := b as Control
+			if c.is_visible_in_tree():
+				blockers.append(c.get_global_rect().grow(6))
+		if _bubble.visible:
+			blockers.append(_bubble.get_global_rect().grow(4))
+		for n in get_tree().get_nodes_in_group("world_tags"):
+			var tg := n as WorldTag
+			if tg == null or tg.text == "" or not tg.is_visible_in_tree():
+				continue
+			var wp := tg.global_position
+			var d := Vector2(wp.x - pp.x, wp.z - pp.z).length()
+			var a := 1.0 - smoothstep(tg.max_dist - 4.0, tg.max_dist, d)
+			if tg.kind == "station":
+				a *= smoothstep(1.8, 3.0, d)      # istasyonun başındayken etiket çekilir
+			if a <= 0.02 or cam.is_position_behind(wp):
+				continue
+			var pc := _get_tag(used)
+			used += 1
+			var l: Label = pc.get_meta("l")
+			if str(pc.get_meta("kind")) != tg.kind:
+				pc.set_meta("kind", tg.kind)
+				pc.add_theme_stylebox_override("panel", _tag_style(tg.kind == "info"))
+				l.add_theme_font_override("font", UITheme.font("caps" if tg.kind == "station" else "title_semi"))
+				l.add_theme_font_size_override("font_size", 13 if tg.kind == "station" else 15)
+				l.add_theme_color_override("font_color", Color(0.98, 0.92, 0.8) if tg.kind == "station" else Color(1.0, 0.86, 0.55))
+			if l.text != tg.text:
+				l.text = tg.text
+				pc.reset_size()
+			var sp := cam.unproject_position(wp)
+			var r := Rect2(sp - Vector2(pc.size.x * 0.5, pc.size.y), pc.size)
+			for br in blockers:
+				if br.intersects(r):
+					a = 0.0
+					break
+			var cur: float = pc.get_meta("a")
+			cur = move_toward(cur, a, delta * 5.0)
+			pc.set_meta("a", cur)
+			pc.position = r.position.round()
+			pc.modulate.a = cur
+			pc.visible = cur > 0.01
+	for i in range(used, _tag_pool.size()):
+		var pc2: PanelContainer = _tag_pool[i]
+		pc2.visible = false
+		pc2.set_meta("a", 0.0)
+
+
+## Yerine oturan tuğlanın üstünde süzülen "+1" (akçe)
+func popup_reward(world_pos: Vector3) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or cam.is_position_behind(world_pos) or not _hud.visible:
+		return
+	if _pop_pool.is_empty():
+		for i in range(10):
+			var hb := HBoxContainer.new()
+			hb.add_theme_constant_override("separation", 4)
+			hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_tags_root.add_child(hb)
+			UITheme.coin(hb, 20)
+			var l := UITheme.label(hb, "+1", 22, UITheme.GOLD, "title")
+			l.add_theme_color_override("font_outline_color", Color(0.15, 0.09, 0.03, 0.85))
+			l.add_theme_constant_override("outline_size", 5)
+			hb.visible = false
+			_pop_pool.append(hb)
+	var h: HBoxContainer = _pop_pool[_pop_i % _pop_pool.size()]
+	_pop_i += 1
+	h.visible = true
+	h.reset_size()
+	var sp := cam.unproject_position(world_pos) - h.size * 0.5
+	h.position = sp
+	h.modulate.a = 1.0
+	h.scale = Vector2(0.7, 0.7)
+	h.pivot_offset = h.size * 0.5
+	var tw := h.create_tween()
+	tw.tween_property(h, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK)
+	tw.parallel().tween_property(h, "position", sp - Vector2(0, 54), 0.85).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.parallel().tween_property(h, "modulate:a", 0.0, 0.5).set_delay(0.38)
+	var hide := func(): h.visible = false
+	tw.tween_callback(hide)
+
+
+# ------------------------------------------------------------------ ekran hedef işareti
+func _update_waypoint() -> void:
+	var tgt: Vector3 = world.get("guide_target")
+	var cam := get_viewport().get_camera_3d()
+	if tgt == Vector3.INF or cam == null or _modal_open:
+		_waypoint.visible = false
+		return
+	var wp := tgt + Vector3(0, 1.9, 0)
+	var vs := get_viewport().get_visible_rect().size
+	var center := vs * 0.5
+	var behind := cam.is_position_behind(wp)
+	var sp := cam.unproject_position(wp)
+	if behind:
+		sp = center - (sp - center) * 1000.0
+	var safe := Rect2(Vector2(70, 120), vs - Vector2(140, 250))
+	var d := Vector2(tgt.x - player.global_position.x, tgt.z - player.global_position.z).length()
+	_waypoint.visible = true
+	if not behind and safe.has_point(sp):
+		_waypoint.set_mark(sp, false, 0.0, d)
+	else:
+		var dir := (sp - center)
+		if dir.length() < 0.001:
+			dir = Vector2(0, 1)
+		dir = dir.normalized()
+		# merkezden çıkan ışını güvenli dikdörtgenin kenarına kırp
+		var hx := safe.size.x * 0.5
+		var hy := safe.size.y * 0.5
+		var sc := INF
+		if absf(dir.x) > 0.0001:
+			sc = minf(sc, hx / absf(dir.x))
+		if absf(dir.y) > 0.0001:
+			sc = minf(sc, hy / absf(dir.y))
+		var c2 := safe.get_center()
+		_waypoint.set_mark(c2 + dir * sc, true, dir.angle(), d)
+
+
+## Eğitim adımlarını gösteren küçük çubuklar
+class StepPips extends Control:
+	var cur := 0
+	var total := 8
+
+	func set_state(c: int, t: int) -> void:
+		if c != cur or t != total:
+			cur = c
+			total = t
+			queue_redraw()
+
+	func _draw() -> void:
+		var gap := 4.0
+		var w := (size.x - gap * (total - 1)) / float(total)
+		for i in range(total):
+			var col := Color(0.95, 0.78, 0.42) if i < cur else (Color(1.0, 0.92, 0.75) if i == cur else Color(0.4, 0.32, 0.24, 0.8))
+			draw_rect(Rect2(Vector2(i * (w + gap), size.y * 0.5 - 2.5), Vector2(w, 5)), col)
+
+
+## Ekranda hedefin yeri: hedef görünüyorsa üstünde küçük rozet + mesafe; ekran dışındaysa
+## kenarda hedef yönünü gösteren ok.
+class WaypointMark extends Control:
+	var _edge := false
+	var _ang := 0.0
+	var _lbl: Label
+
+	func setup() -> void:
+		_lbl = UITheme.label(self, "", 14, Color(1.0, 0.95, 0.85), "title_semi")
+		_lbl.add_theme_color_override("font_outline_color", Color(0.1, 0.06, 0.02, 0.9))
+		_lbl.add_theme_constant_override("outline_size", 5)
+		_lbl.remove_theme_color_override("font_shadow_color")
+
+	func set_mark(p: Vector2, edge: bool, ang: float, dist: float) -> void:
+		position = p.round()
+		_edge = edge
+		_ang = ang
+		_lbl.text = "%d m" % int(round(dist))
+		_lbl.reset_size()
+		_lbl.position = Vector2(-_lbl.size.x * 0.5, 20)
+		queue_redraw()
+
+	func _draw() -> void:
+		var gold := Color(1.0, 0.82, 0.4)
+		var dark := Color(0.1, 0.07, 0.04, 0.88)
+		var t := Time.get_ticks_msec() * 0.001
+		var bob := 0.0 if _edge else sin(t * 3.0) * 2.5
+		var c := Vector2(0, bob)
+		draw_circle(c, 15.0, dark)
+		draw_arc(c, 15.0, 0, TAU, 32, gold, 2.0, true)
+		if _edge:
+			var d := Vector2.from_angle(_ang)
+			var n := Vector2(-d.y, d.x)
+			var tip := c + d * 27.0
+			draw_colored_polygon(PackedVector2Array([tip, c + d * 17.0 + n * 7.5, c + d * 17.0 - n * 7.5]), gold)
+			draw_circle(c, 4.0, gold)
+		else:
+			# aşağıyı gösteren küçük ok başı
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, 7), c + Vector2(-7, -3), c + Vector2(0, 0), c + Vector2(7, -3)]), gold)

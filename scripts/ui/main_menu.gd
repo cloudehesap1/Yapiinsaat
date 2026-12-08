@@ -88,7 +88,7 @@ func _ready() -> void:
 	_progress = VBoxContainer.new()
 	_progress.add_theme_constant_override("separation", 6)
 	card.add_child(_progress)
-	var ver := UITheme.label(_root, "v1.1 · çevrimdışı", 15, Color(0.85, 0.78, 0.66, 0.7))
+	var ver := UITheme.label(_root, "v1.2 · çevrimdışı", 15, Color(0.85, 0.78, 0.66, 0.7))
 	ver.anchor_top = 1.0
 	ver.anchor_bottom = 1.0
 	ver.offset_left = 80
@@ -117,7 +117,9 @@ func _refresh_progress() -> void:
 	var site: ConstructionSite = world.call("active_site")
 	if not Game.loaded_from_save:
 		UITheme.label(_progress, "Henüz başlanmadı", 20, UITheme.TEXT, "title")
-		UITheme.label(_progress, "İlk proje: Kerpiç Duvar · 10 farklı yapı seni bekliyor", 17, UITheme.TEXT_DIM)
+		var l0 := UITheme.label(_progress, "Hedef: kendi kerpiç evini yap — dört duvar, kapı, pencereler ve toprak dam.", 17, UITheme.TEXT_DIM)
+		l0.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l0.custom_minimum_size = Vector2(360, 0)
 		return
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 10)
@@ -129,7 +131,7 @@ func _refresh_progress() -> void:
 	UITheme.coin(hb, 24)
 	UITheme.label(hb, "%d" % Game.money, 20, UITheme.GOLD, "title")
 	if site != null:
-		UITheme.label(_progress, "Proje %d/10 · %s" % [site.index + 1, site.bp.title], 19, UITheme.TEXT_DIM)
+		UITheme.label(_progress, "%s · %s · %%%d" % [site.bp.title, site.stage_title(), int(site.progress() * 100.0)], 19, UITheme.TEXT_DIM)
 		var bar := ProgressBar.new()
 		bar.custom_minimum_size = Vector2(360, 10)
 		bar.show_percentage = false
@@ -138,7 +140,7 @@ func _refresh_progress() -> void:
 		_progress.add_child(bar)
 		UITheme.label(_progress, "%d / %d tuğla yerleşti" % [site.placed, site.total()], 16, UITheme.TEXT_DIM)
 	else:
-		UITheme.label(_progress, "Tüm projeler tamamlandı", 19, UITheme.OK)
+		UITheme.label(_progress, "Kerpiç ev tamamlandı", 19, UITheme.OK)
 	UITheme.label(_progress, "Toplam yerleşen tuğla: %d" % int(Game.stats.get("bricks_placed", 0)), 16, UITheme.TEXT_DIM)
 
 

@@ -11,7 +11,7 @@ signal brick_rewarded(pos: Vector3)
 
 const SAVE_PATH := "user://brickforge_save.json"
 const SETTINGS_PATH := "user://settings.cfg"
-const SAVE_VERSION := 5
+const SAVE_VERSION := 6
 
 var world: Node = null
 var money := 0
@@ -19,7 +19,7 @@ var xp := 0
 var projects_done := 0
 var current_project := 0
 var skills := {}
-var stats := {"bricks_made": 0, "bricks_placed": 0}
+var stats := {"bricks_made": 0, "bricks_placed": 0, "play_time": 0}
 var rewarded := {}            # "proje" -> PackedByteArray (her tuğla için 1 bit)
 var tutorial_step := 0        # 0..6 aktif görev, 7 = tamamlandı
 var loaded_from_save := false
@@ -54,9 +54,9 @@ const SKILLS := [
 	{"id": "usta_insaatci", "cat": "İNŞAAT", "name": "Usta İnşaatçı", "base": 50, "max": 5,
 		"desc": "Teslim edilen tuğlalar yapıya daha hızlı yerleşir."},
 	{"id": "usta_organizasyonu", "cat": "İNŞAAT", "name": "Usta Organizasyonu", "base": 100, "max": 3,
-		"desc": "Kuruyan tuğlaları toplayıp banttan şantiyeye taşıyan sistemi kurar ve hızlandırır."},
+		"desc": "Kuruyan tuğlaları toplayıp banttan inşaata taşıyan sistemi kurar ve hızlandırır."},
 	{"id": "usta_teknigi", "cat": "İNŞAAT", "name": "Usta Tekniği", "base": 150, "max": 4,
-		"desc": "Proje tamamlama bonusu ve kazanılan tecrübe artar."},
+		"desc": "Ev tamamlama bonusu ve kazanılan tecrübe artar."},
 ]
 const CATEGORIES := ["USTALIK", "TAŞIMA", "ÜRETİM", "İNŞAAT"]
 
@@ -68,8 +68,17 @@ func _ready() -> void:
 	load_settings()
 
 
+## Usta seviyesi tecrübeden (TP) gelir: 2. seviye 60, 3. seviye 180, 4. seviye 360 TP…
+static func level_for(x: int) -> int:
+	return maxi(1, int(floor((1.0 + sqrt(1.0 + 4.0 * float(maxi(x, 0)) / 30.0)) * 0.5)))
+
+
+static func xp_for_level(l: int) -> int:
+	return 30 * l * (l - 1)
+
+
 func level() -> int:
-	return projects_done + 1
+	return level_for(xp)
 
 
 # ------------------------------------------------------------------ yetenekler
@@ -161,8 +170,12 @@ func add_money(v: int) -> void:
 
 
 func add_xp(v: int) -> void:
+	var before := level()
 	xp += v
 	xp_changed.emit(xp)
+	if level() > before:
+		toast.emit("Usta seviyesi %d!" % level())
+		Sfx.play("task", null, -6.0, 0.0)
 
 
 func _bits(project: int) -> PackedByteArray:
@@ -318,10 +331,15 @@ func apply_save(d: Dictionary) -> Dictionary:
 	var rw: Dictionary = d.get("rewarded", {})
 	for k in rw.keys():
 		rewarded[str(k)] = Marshalls.base64_to_raw(str(rw[k]))
-	# Eski kayıtlarda tamamlanmış projeler ödül almış sayılır (tekrar ödül yok)
-	for p in range(current_project):
-		var bp := ConstructionBlueprint.make(p)
-		mark_rewarded_upto(p, bp.brick_count())
+	# v6: oyunun tek hedefi kerpiç ev. Eski 10 projeli kayıtlarda akçe, tecrübe,
+	# yetenekler ve eğitim korunur; ev sıfırdan örülür (eski ödül kimlikleri silinir).
+	if ver < 6:
+		current_project = 0
+		projects_done = 0
+		rewarded = {}
+	current_project = clampi(current_project, 0, ConstructionBlueprint.PROJECT_COUNT)
+	if current_project >= 1:
+		mark_rewarded_upto(0, ConstructionBlueprint.make(0).brick_count())
 	tutorial_step = int(d.get("tutorial_step", TUTORIAL_DONE if ver < 4 else 0))
 	# v5: 4. sıraya "Kururken yeni tuğla yap" görevi eklendi → eski numaralar kayar
 	if ver == 4 and tutorial_step >= 3:
@@ -363,7 +381,7 @@ func reset_state() -> void:
 	current_project = 0
 	for s in SKILLS:
 		skills[s["id"]] = 0
-	stats = {"bricks_made": 0, "bricks_placed": 0}
+	stats = {"bricks_made": 0, "bricks_placed": 0, "play_time": 0}
 	rewarded = {}
 	tutorial_step = 0
 	loaded_from_save = false

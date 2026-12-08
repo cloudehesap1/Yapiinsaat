@@ -15,7 +15,7 @@ var slots: Array = []    # [{s, t}]
 var _mm: MultiMeshInstance3D
 var _mats: Node3D
 var _labels: Node3D
-var _timer_label: Label3D
+var _timer_label: WorldTag
 
 
 func _ready() -> void:
@@ -32,8 +32,8 @@ func _ready() -> void:
 	Vis.cyl(self, 0.06, 0.07, 2.0, Vector3(-COLS * DX * 0.5 - 0.6, 1.0, -0.4), post_mat)
 	var board := Vis.box(self, Vector3(1.3, 0.6, 0.06), Vector3(-COLS * DX * 0.5 - 0.6, 1.8, -0.4), Vis.wood_material(true))
 	board.rotation.y = 0.3
-	Vis.label(self, "KURUTMA ALANI", Vector3(-COLS * DX * 0.5 - 0.6, 2.35, -0.4), 38)
-	_timer_label = Vis.label(self, "", Vector3(0, 1.3, 0), 30, Color(1, 0.9, 0.6))
+	Vis.label(self, "KURUTMA ALANI", Vector3(-COLS * DX * 0.5 - 0.6, 2.25, -0.4))
+	_timer_label = Vis.label(self, "", Vector3(0, 0.6, 0), "info", 14.0)
 
 
 func _rebuild() -> void:
@@ -112,12 +112,12 @@ func _process(delta: float) -> void:
 			nearest = minf(nearest, dt - float(sl["t"]))
 			_refresh(i)
 	if nearest < INF:
-		_timer_label.text = "Kuruyor… %d sn" % int(ceil(nearest))
+		_timer_label.text = "Kuruyor · %d sn" % int(ceil(nearest))
 	else:
 		_timer_label.text = ""
 	var dry := count_state(Slot.DRY)
 	if dry > 0:
-		_timer_label.text = ("%d kuru tuğla hazır  " % dry) + _timer_label.text
+		_timer_label.text = ("%d kuru tuğla hazır" % dry) + (("   ·   " + _timer_label.text) if _timer_label.text != "" else "")
 
 
 func count_state(st: int) -> int:

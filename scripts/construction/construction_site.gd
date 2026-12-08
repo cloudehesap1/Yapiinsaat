@@ -1,11 +1,14 @@
 class_name ConstructionSite
 extends Node3D
-## ConstructionPlacement: teslim edilen tuğlaları plandaki sıradaki boşluklara
-## otomatik yerleştirir. Her tuğla stok yığınından kalkıp yay çizerek (yüksek
-## katlarda vinçle) kendi koordinatına oturur; yapı alttan üste sıra sıra yükselir.
+## Kerpiç evin inşaat alanı. Teslim edilen tuğlaları plandaki sıradaki boşluklara
+## otomatik yerleştirir: her tuğla stok yığınından kalkıp yay çizerek (yüksek
+## sıralarda vinçle) kendi koordinatına oturur; dört duvar alttan üste sıra sıra yükselir.
+## Kapı/pencere üstüne sırası gelince ahşap lento oturur; duvarlar bitince çatı,
+## kapı ve pencere kasaları kurulur.
 
 signal progress_changed(site: ConstructionSite)
 signal completed(site: ConstructionSite)
+signal stage_reached(site: ConstructionSite, stage: int)
 
 var bp: ConstructionBlueprint
 var index := 0
@@ -17,6 +20,7 @@ var complete := false
 var active := false
 var waiting_mat := -1
 var delivery: DeliveryZone
+var stage := 0
 var _landed := PackedByteArray()
 var _mm: Array[MultiMeshInstance3D] = []
 var _vis_count: Array[int] = [0, 0]
@@ -26,14 +30,16 @@ var _scaffold: Node3D
 var _scaffold_levels := 0
 var _hoist: Node3D
 var _hoist_h := 0.0
-var _collider: StaticBody3D
-var _col_shape: BoxShape3D
+var _walls: Array = []          # [CollisionShape3D, BoxShape3D, sx, sz]
 var _pile: Node3D
 var _acc := 0.0
 var _inflight := 0
 var _dust: CPUParticles3D
 var _sfx_cool := 0.0
-var _label: Label3D
+var _lintels: Array = []        # [sıra, Node3D, gösterildi]
+var _roof: Node3D
+var _roof_mats: Array[ShaderMaterial] = []
+var _roof_fade := 0.0
 var placement_interval := 0.2
 
 
@@ -46,7 +52,7 @@ func setup(i: int, done: bool) -> void:
 
 func _ready() -> void:
 	_landed.resize(bp.brick_count())
-	# zemin: sıkıştırılmış toprak ve ip/kazık sınırı
+	# zemin: kazık ve ip ile çizilmiş temel sınırı
 	var w := bp.size.x + 1.6
 	var d := bp.size.z + 1.6
 	var stake := Vis.wood_material(false)
@@ -57,6 +63,10 @@ func _ready() -> void:
 	Vis.box(self, Vector3(w, 0.015, 0.015), Vector3(0, 0.55, d * 0.5), rope, Vector3.ZERO, false)
 	Vis.box(self, Vector3(0.015, 0.015, d), Vector3(-w * 0.5, 0.55, 0), rope, Vector3.ZERO, false)
 	Vis.box(self, Vector3(0.015, 0.015, d), Vector3(w * 0.5, 0.55, 0), rope, Vector3.ZERO, false)
+	# temel izi: duvarların altında sıkıştırılmış toprak şeridi
+	var footing := Vis.mat(Color(0.5, 0.4, 0.3), 1.0)
+	for sg in bp.wall_segments():
+		Vis.box(self, Vector3(float(sg[1]) + 0.12, 0.02, float(sg[2]) + 0.12), (sg[0] as Vector3) + Vector3(0, 0.01, 0), footing, Vector3.ZERO, false)
 	# yerleşik tuğlalar (malzeme başına MultiMesh; plan sırasıyla)
 	for m in range(2):
 		var mmi := MultiMeshInstance3D.new()
@@ -78,7 +88,7 @@ func _ready() -> void:
 		mmi.material_override = Vis.brick_material(false, 1.0, m == 1)
 		add_child(mmi)
 		_mm.append(mmi)
-	# hayalet plan (yapının tamamı yarı saydam, sıradaki katman parlar)
+	# hayalet plan (yapının tamamı yarı saydam, sıradaki sıra parlar)
 	_ghost = MultiMeshInstance3D.new()
 	var gm := MultiMesh.new()
 	gm.transform_format = MultiMesh.TRANSFORM_3D
@@ -93,15 +103,21 @@ func _ready() -> void:
 	add_child(_ghost)
 	_scaffold = Node3D.new()
 	add_child(_scaffold)
-	# çarpışma: yapı yükseldikçe büyür
-	_collider = StaticBody3D.new()
-	var cs := CollisionShape3D.new()
-	_col_shape = BoxShape3D.new()
-	_col_shape.size = Vector3(bp.size.x - 0.2, 0.1, bp.size.z - 0.2)
-	cs.shape = _col_shape
-	_collider.add_child(cs)
-	add_child(_collider)
-	# teslim alanı
+	# çarpışma: her duvar parçası kendi kutusu (kapı boşluğundan girilebilir), örüldükçe yükselir
+	var body := StaticBody3D.new()
+	body.collision_layer = 4    # usta çarpar; kamera kolu çarpmaz (kamera ev duvarına yapışmaz)
+	add_child(body)
+	for sg in bp.wall_segments():
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = Vector3(float(sg[1]), 0.1, float(sg[2]))
+		cs.shape = bs
+		cs.position = sg[0]
+		cs.disabled = true
+		body.add_child(cs)
+		_walls.append([cs, bs, float(sg[1]), float(sg[2])])
+	_build_lintels()
+	# teslim alanı (kapının önünde)
 	delivery = DeliveryZone.new()
 	delivery.site = self
 	delivery.position = Vector3(0, 0, bp.size.z * 0.5 + 2.0)
@@ -135,7 +151,6 @@ func _ready() -> void:
 	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_dust.material_override = dmat
 	add_child(_dust)
-	_label = Vis.label(self, bp.title, Vector3(0, bp.size.y + 1.2, 0), 56)
 	if complete:
 		_set_placed_count(bp.brick_count())
 		launched = placed
@@ -165,6 +180,16 @@ func built_height() -> float:
 	return float(bp.row_of[placed - 1] + 1) * ConstructionBlueprint.H
 
 
+func progress() -> float:
+	return float(placed) / float(maxi(1, total()))
+
+
+func stage_title() -> String:
+	if complete:
+		return "Ev tamamlandı"
+	return ConstructionBlueprint.stage_name(stage)
+
+
 func pile_top_world() -> Vector3:
 	var n := stock[0] + stock[1]
 	return _pile.global_position + Vector3(0, 0.12 + minf(n, 24) / 6.0 * 0.2, 0)
@@ -188,7 +213,7 @@ func receive(m: int, n: int, from: Vector3) -> int:
 	return k
 
 
-## Konveyörden tek tuğla
+## Banttan doğrudan stok
 func receive_direct(m: int, n: int) -> int:
 	var k := mini(n, remaining_need(m))
 	if k <= 0:
@@ -225,6 +250,7 @@ func _update_pile() -> void:
 
 func _process(delta: float) -> void:
 	_sfx_cool -= delta
+	_update_roof_fade(delta)
 	if not active or complete:
 		return
 	placement_interval = Game.placement_interval()
@@ -239,6 +265,7 @@ func _process(delta: float) -> void:
 		stock[m] -= 1
 		_launch(launched)
 		launched += 1
+		_update_lintels(true)
 		_update_pile()
 	_acc = minf(_acc, placement_interval)
 
@@ -250,19 +277,21 @@ func _launch(i: int) -> void:
 	var from := pile_top_world()
 	var rot := global_rotation.y + t.basis.get_euler().y
 	var m: int = bp.mats[i]
+	var sx := 0.5 if bp.halves[i] == 1 else 1.0
 	var mat := Vis.brick_material(false, 1.0, m == 1)
 	var land := func(): _on_land(i)
 	if t.origin.y > 1.2 and _hoist != null:
-		_hoist_flight(from, to, rot, mat, land)
+		_hoist_flight(from, to, rot, mat, land, sx)
 	else:
-		Interactable.fly_brick(get_tree().current_scene, from, to, mat, 0.5 + t.origin.y * 0.1, 0.0, rot, land, 0.6 + t.origin.y * 0.35)
+		Interactable.fly_brick(get_tree().current_scene, from, to, mat, 0.5 + t.origin.y * 0.1, 0.0, rot, land, 0.6 + t.origin.y * 0.35, sx)
 
 
-func _hoist_flight(from: Vector3, to: Vector3, rot: float, mat: Material, land: Callable) -> void:
+func _hoist_flight(from: Vector3, to: Vector3, rot: float, mat: Material, land: Callable, sx := 1.0) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = Vis.brick_mesh()
 	mi.material_override = mat
 	mi.top_level = true
+	mi.scale = Vector3(sx, 1, 1)
 	get_tree().current_scene.add_child(mi)
 	mi.global_position = from
 	var base := _hoist.global_position + Vector3(0, 0.3, 0)
@@ -305,6 +334,10 @@ func _on_land(i: int) -> void:
 			_sfx_cool = 0.08
 		_update_ghost_row()
 		_update_structure_height()
+		var ns := bp.stage_index(current_row())
+		if ns > stage and placed < total():
+			stage = ns
+			stage_reached.emit(self, stage)
 		progress_changed.emit(self)
 		if placed >= total():
 			_complete()
@@ -318,6 +351,7 @@ func _set_placed_count(n: int) -> void:
 		_vis_count[bp.mats[k]] += 1
 	for m in range(2):
 		_mm[m].multimesh.visible_instance_count = _vis_count[m]
+	stage = bp.stage_index(current_row())
 	_update_structure_height()
 
 
@@ -332,12 +366,16 @@ func _update_ghost_row() -> void:
 
 func _update_structure_height() -> void:
 	var h := built_height()
-	_col_shape.size = Vector3(bp.size.x - 0.3, maxf(0.1, h), bp.size.z - 0.3)
-	_collider.position.y = maxf(0.1, h) * 0.5
+	for w in _walls:
+		var cs: CollisionShape3D = w[0]
+		var bs: BoxShape3D = w[1]
+		cs.disabled = h < 0.15
+		bs.size = Vector3(w[2], maxf(0.1, h), w[3])
+		cs.position.y = maxf(0.1, h) * 0.5
 	# iskele katları
 	if bp.scaffold and not complete:
 		var want := int(floor((h + 0.35) / 1.0))
-		want = mini(want, int(ceil(bp.size.y / 1.0)))
+		want = mini(want, int(ceil(bp.size.y / 1.0)) - 1)
 		while _scaffold_levels < want:
 			_scaffold_levels += 1
 			_add_scaffold_level(_scaffold_levels)
@@ -349,6 +387,46 @@ func _update_structure_height() -> void:
 			_set_hoist_height(need)
 
 
+# ------------------------------------------------------------------ lentolar
+func _build_lintels() -> void:
+	var wood := Vis.wood_material(false)
+	for o in bp.openings:
+		var g := bp.opening_geom(o)
+		var c: Vector3 = g[0]
+		var w: float = g[1]
+		var along_x: bool = g[2]
+		var top := int(o[4])
+		var n := Node3D.new()
+		n.position = Vector3(c.x, top * ConstructionBlueprint.H - 0.055, c.z)
+		add_child(n)
+		var sz := Vector3(w + 0.42, 0.1, ConstructionBlueprint.U + 0.03) if along_x else Vector3(ConstructionBlueprint.U + 0.03, 0.1, w + 0.42)
+		Vis.box(n, sz, Vector3.ZERO, wood)
+		n.visible = false
+		_lintels.append([top, n, false])
+
+
+## Sıra, açıklığın üstüne geldiğinde lento oturur (önce lento, sonra üstündeki tuğlalar)
+func _update_lintels(animated: bool) -> void:
+	for l in _lintels:
+		if l[2]:
+			continue
+		var r: int = l[0]
+		if r >= bp.row_start.size() - 1:
+			continue
+		if launched > bp.row_start[r] or placed > bp.row_start[r]:
+			l[2] = true
+			var n: Node3D = l[1]
+			n.visible = true
+			if animated:
+				var y := n.position.y
+				n.position.y = y + 0.8
+				var tw := n.create_tween()
+				tw.tween_property(n, "position:y", y, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				var thud := func(): Sfx.play("wood", n.global_position, -6.0)
+				tw.tween_callback(thud)
+
+
+# ------------------------------------------------------------------ iskele ve vinç
 func _add_scaffold_level(level: int) -> void:
 	var wood := Vis.wood_material(true)
 	var dark := Vis.wood_material(false)
@@ -357,7 +435,6 @@ func _add_scaffold_level(level: int) -> void:
 	var y := float(level) * 1.0
 	var lvl := Node3D.new()
 	_scaffold.add_child(lvl)
-	# dikmeler
 	var nx := maxi(1, int(ceil(hx * 2.0 / 2.2)))
 	var nz := maxi(1, int(ceil(hz * 2.0 / 2.2)))
 	var posts: Array[Vector3] = []
@@ -371,19 +448,18 @@ func _add_scaffold_level(level: int) -> void:
 		posts.append(Vector3(hx, 0, z))
 	for p in posts:
 		Vis.cyl(lvl, 0.035, 0.04, 1.0, p + Vector3(0, y - 0.5, 0), dark, Vector3.ZERO, 6)
-	# kalaslar (iç sıra = yürüme yolu)
 	Vis.box(lvl, Vector3(hx * 2.0, 0.04, 0.42), Vector3(0, y, -hz + 0.2), wood)
 	Vis.box(lvl, Vector3(hx * 2.0, 0.04, 0.42), Vector3(0, y, hz - 0.2), wood)
 	Vis.box(lvl, Vector3(0.42, 0.04, hz * 2.0), Vector3(-hx + 0.2, y, 0), wood)
 	Vis.box(lvl, Vector3(0.42, 0.04, hz * 2.0), Vector3(hx - 0.2, y, 0), wood)
-	# korkuluk ve çapraz destek
 	Vis.box(lvl, Vector3(hx * 2.0, 0.04, 0.04), Vector3(0, y + 0.55, -hz), dark)
 	Vis.box(lvl, Vector3(hx * 2.0, 0.04, 0.04), Vector3(0, y + 0.55, hz), dark)
-	Vis.box(lvl, Vector3(hx * 2.0 * 1.05, 0.035, 0.035), Vector3(0, y - 0.5, hz + 0.03), dark, Vector3(0, 0, atan2(1.0, hx * 2.0)))
-	# merdiven (ön sol köşe)
+	Vis.box(lvl, Vector3(0.04, 0.04, hz * 2.0), Vector3(-hx, y + 0.55, 0), dark)
+	Vis.box(lvl, Vector3(0.04, 0.04, hz * 2.0), Vector3(hx, y + 0.55, 0), dark)
+	Vis.box(lvl, Vector3(hx * 2.0 * 1.05, 0.035, 0.035), Vector3(0, y - 0.5, -hz - 0.03), dark, Vector3(0, 0, atan2(1.0, hx * 2.0)))
 	var lad := Node3D.new()
-	lad.position = Vector3(-hx - 0.45, y - 0.5, hz - 0.6)
-	lad.rotation.x = -0.18
+	lad.position = Vector3(-hx - 0.45, y - 0.5, -hz + 0.6)
+	lad.rotation.x = 0.18
 	lvl.add_child(lad)
 	Vis.box(lad, Vector3(0.04, 1.1, 0.04), Vector3(-0.18, 0, 0), dark)
 	Vis.box(lad, Vector3(0.04, 1.1, 0.04), Vector3(0.18, 0, 0), dark)
@@ -417,9 +493,9 @@ func _set_hoist_height(h: float) -> void:
 	Vis.box(_hoist, Vector3(0.1, 0.1, 1.6), Vector3(0, h, -0.6), dark)
 	Vis.cyl(_hoist, 0.12, 0.12, 0.06, Vector3(0, h - 0.12, -1.3), dark, Vector3(PI * 0.5, 0, PI * 0.5), 12)
 	Vis.box(_hoist, Vector3(0.015, h - 0.3, 0.015), Vector3(0, (h - 0.3) * 0.5 + 0.15, 0), rope, Vector3.ZERO, false)
-	Vis.label(_hoist, "VİNÇ", Vector3(0, h + 0.4, 0), 32)
 
 
+# ------------------------------------------------------------------ tamamlanma
 func _complete() -> void:
 	complete = true
 	active = false
@@ -448,34 +524,141 @@ func _finish_visuals(animated: bool) -> void:
 		else:
 			_hoist.queue_free()
 		_hoist = null
-	if bp.roof:
-		_add_roof(animated)
-	if _label != null:
-		_label.text = bp.title + "  ✓"
-		_label.modulate = Color(0.75, 1.0, 0.7)
+	for l in _lintels:
+		(l[1] as Node3D).visible = true
+		l[2] = true
+	_add_roof(animated)
+	_add_door_and_windows(animated)
 	if delivery != null:
 		delivery.visible = false
 		delivery.remove_from_group("interactables")
+	if _pile != null:
+		_pile.visible = false
 	_update_structure_height()
 
 
+## Toprak dam: ahşap kirişler (uçları dışarı taşar) + kamış hasır + sıkıştırılmış çamur + korkuluk.
+## Görünen parçalar oyuncu evin içindeyken yumuşakça saydamlaşır; gölge ayrı ve hep kalır.
 func _add_roof(animated: bool) -> void:
-	var roof := Node3D.new()
-	roof.position.y = bp.size.y
-	add_child(roof)
-	var dark := Vis.wood_material(false)
-	var n := int(bp.size.x / 0.45)
+	_roof = Node3D.new()
+	_roof.position.y = bp.size.y
+	add_child(_roof)
+	var sx := bp.size.x
+	var sz := bp.size.z
+	var parts: Array = []   # [tür, boyut/yarıçap, konum, döndürme]
+	var n := int(sx / 0.5)
 	for i in range(n):
-		var x := -bp.size.x * 0.5 + 0.3 + i * 0.45
-		Vis.box(roof, Vector3(0.1, 0.1, bp.size.z + 0.4), Vector3(x, 0.05, 0), dark)
-	var thatch := Vis.straw_material()
-	Vis.box(roof, Vector3(bp.size.x + 0.2, 0.12, bp.size.z + 0.3), Vector3(0, 0.16, 0), thatch)
-	Vis.box(roof, Vector3(bp.size.x - 0.2, 0.2, bp.size.z - 0.3), Vector3(0, 0.3, 0), Vis.mat(Color(0.6, 0.48, 0.34), 1.0))
+		var x := -sx * 0.5 + 0.3 + i * (sx - 0.6) / float(n - 1)
+		parts.append(["log", Vector3(0.075, sz + 0.7, 0), Vector3(x, 0.075, 0), Vector3(PI * 0.5, 0, 0)])
+	parts.append(["straw", Vector3(sx + 0.06, 0.04, sz + 0.06), Vector3(0, 0.17, 0), Vector3.ZERO])
+	parts.append(["plaster", Vector3(sx + 0.1, 0.16, sz + 0.1), Vector3(0, 0.27, 0), Vector3.ZERO])
+	parts.append(["plaster", Vector3(sx + 0.1, 0.24, 0.22), Vector3(0, 0.47, sz * 0.5 - 0.06), Vector3.ZERO])
+	parts.append(["plaster", Vector3(sx + 0.1, 0.24, 0.22), Vector3(0, 0.47, -sz * 0.5 + 0.06), Vector3.ZERO])
+	parts.append(["plaster", Vector3(0.22, 0.24, sz - 0.34), Vector3(sx * 0.5 - 0.06, 0.47, 0), Vector3.ZERO])
+	parts.append(["plaster", Vector3(0.22, 0.24, sz - 0.34), Vector3(-sx * 0.5 + 0.06, 0.47, 0), Vector3.ZERO])
+	# yağmur oluğu (arka cephe)
+	for ox in [-sx * 0.28, sx * 0.28]:
+		parts.append(["wood", Vector3(0.16, 0.1, 0.7), Vector3(ox, 0.42, -sz * 0.5 - 0.3), Vector3(-0.12, 0, 0)])
+	var wood_f := Vis.fade_material("wood")
+	var straw_f := Vis.fade_material("straw")
+	var plaster_f := Vis.fade_material("plaster")
+	_roof_mats = [wood_f, straw_f, plaster_f]
+	var shadow_root := Node3D.new()
+	_roof.add_child(shadow_root)
+	var visual := Node3D.new()
+	_roof.add_child(visual)
+	var plain := {"log": Vis.wood_material(false), "wood": Vis.wood_material(false), "straw": Vis.straw_material(), "plaster": Vis.mat(Color(0.66, 0.52, 0.38), 1.0)}
+	for p in parts:
+		var kind: String = p[0]
+		var fm: Material = wood_f if kind == "log" or kind == "wood" else (straw_f if kind == "straw" else plaster_f)
+		for pass_i in range(2):
+			var parent: Node3D = visual if pass_i == 0 else shadow_root
+			var mi: MeshInstance3D
+			if kind == "log":
+				var dims: Vector3 = p[1]
+				mi = Vis.cyl(parent, dims.x, dims.x * 1.08, dims.y, p[2], fm if pass_i == 0 else plain[kind], p[3], 8)
+			else:
+				mi = Vis.box(parent, p[1], p[2], fm if pass_i == 0 else plain[kind], p[3])
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if pass_i == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	if animated:
-		roof.scale = Vector3(1, 0.01, 1)
-		var tw := roof.create_tween()
-		tw.tween_interval(0.6)
-		tw.tween_property(roof, "scale", Vector3.ONE, 0.6).set_trans(Tween.TRANS_BACK)
+		visual.scale = Vector3(1, 0.01, 1)
+		visual.position.y = 1.2
+		var tw := visual.create_tween()
+		tw.tween_interval(0.8)
+		tw.tween_property(visual, "position:y", 0.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(visual, "scale", Vector3.ONE, 0.55).set_trans(Tween.TRANS_BACK)
+		var thud := func(): Sfx.play("wood", global_position + Vector3(0, bp.size.y, 0), -2.0)
+		tw.tween_callback(thud)
+
+
+func _add_door_and_windows(animated: bool) -> void:
+	var dark := Vis.wood_material(false)
+	var light := Vis.wood_material(true)
+	var root := Node3D.new()
+	add_child(root)
+	for o in bp.openings:
+		var g := bp.opening_geom(o)
+		var c: Vector3 = g[0]
+		var w: float = g[1]
+		var along_x: bool = g[2]
+		var y0 := int(o[3]) * ConstructionBlueprint.H
+		var y1 := int(o[4]) * ConstructionBlueprint.H - 0.1
+		var hgt := y1 - y0
+		var holder := Node3D.new()
+		holder.position = Vector3(c.x, y0, c.z)
+		holder.rotation.y = 0.0 if along_x else PI * 0.5
+		root.add_child(holder)
+		if int(o[3]) == 0:
+			# kapı: kalın tahtalardan, menteşede hafif aralık
+			var hinge := Node3D.new()
+			hinge.position = Vector3(-w * 0.5 + 0.03, 0, 0)
+			hinge.rotation.y = 0.55
+			holder.add_child(hinge)
+			var planks := 5
+			for k in range(planks):
+				var pw := (w - 0.06) / planks
+				Vis.box(hinge, Vector3(pw - 0.008, hgt - 0.02, 0.05), Vector3(pw * (k + 0.5), hgt * 0.5, 0), dark if k % 2 == 0 else light)
+			for yy in [0.35, hgt - 0.35]:
+				Vis.box(hinge, Vector3(w - 0.1, 0.09, 0.03), Vector3((w - 0.06) * 0.5, yy, 0.04), dark)
+			Vis.box(holder, Vector3(w + 0.1, 0.05, ConstructionBlueprint.U + 0.12), Vector3(0, 0.025, 0), light)
+		else:
+			# pencere: kasa, iki dikme ve dışa taşan denizlik
+			var d := ConstructionBlueprint.U + 0.02
+			Vis.box(holder, Vector3(w, 0.06, d), Vector3(0, 0.03, 0), dark)
+			Vis.box(holder, Vector3(0.06, hgt, d), Vector3(-w * 0.5 + 0.03, hgt * 0.5, 0), dark)
+			Vis.box(holder, Vector3(0.06, hgt, d), Vector3(w * 0.5 - 0.03, hgt * 0.5, 0), dark)
+			for k in [-1, 1]:
+				Vis.box(holder, Vector3(0.035, hgt, 0.035), Vector3(k * w / 6.0, hgt * 0.5, 0), dark)
+			# denizlik dışarı taşar (yerel +z: ön ve sağ duvarda dışarısı)
+			var out := 1.0 if (str(o[0]) == "front" or str(o[0]) == "right") else -1.0
+			Vis.box(holder, Vector3(w + 0.16, 0.05, 0.14), Vector3(0, -0.01, out * (d * 0.5 + 0.04)), light)
+	if animated:
+		root.scale = Vector3(1, 0.01, 1)
+		var tw := root.create_tween()
+		tw.tween_interval(1.6)
+		tw.tween_property(root, "scale", Vector3.ONE, 0.45).set_trans(Tween.TRANS_BACK)
+
+
+func _update_roof_fade(delta: float) -> void:
+	if _roof == null or _roof_mats.is_empty():
+		return
+	var pl: Node3D = Game.world.get("player") if Game.world != null else null
+	var cam := get_viewport().get_camera_3d()
+	var want := 0.0
+	if pl != null and cam != null and bool(Game.world.get("playing")):
+		var lp := to_local(pl.global_position)
+		var inside := absf(lp.x) < bp.size.x * 0.5 + 0.2 and absf(lp.z) < bp.size.z * 0.5 + 0.2
+		if inside and cam.global_position.y > global_position.y + bp.size.y - 0.3:
+			want = 0.88
+	if absf(want - _roof_fade) < 0.001:
+		return
+	_roof_fade = move_toward(_roof_fade, want, delta * 3.0)
+	for m in _roof_mats:
+		m.set_shader_parameter("fade", _roof_fade)
+
+
+func roof_fade() -> float:
+	return _roof_fade
 
 
 func status_text() -> String:
@@ -485,10 +668,12 @@ func status_text() -> String:
 
 
 func serialize() -> Dictionary:
-	return {"index": index, "placed": launched, "stock": stock, "delivered": delivered}
+	return {"index": index, "placed": launched, "stock": stock, "delivered": delivered, "plan": "ev1"}
 
 
 func deserialize(d: Dictionary) -> void:
+	if str(d.get("plan", "")) != "ev1":
+		return   # eski (10 projeli) kayıt: ev sıfırdan başlar
 	var n := int(d.get("placed", 0))
 	var st: Array = d.get("stock", [0, 0])
 	var dl: Array = d.get("delivered", [n, 0])
@@ -496,11 +681,9 @@ func deserialize(d: Dictionary) -> void:
 	delivered = [int(dl[0]), int(dl[1])]
 	launched = clampi(n, 0, total())
 	_set_placed_count(launched)
-	if Game.migrated_from > 0 and Game.migrated_from < 4:
-		Game.mark_rewarded_upto(index, launched)   # eski kayıt: geçmiş tuğlalar için ödül yok
-	else:
-		for i in range(launched):
-			Game.reward_brick(index, i)            # kayıt anında havada olanlar; verilmişse tekrar verilmez
+	for i in range(launched):
+		Game.reward_brick(index, i)            # kayıt anında havada olanlar; verilmişse tekrar verilmez
+	_update_lintels(false)
 	_update_ghost_row()
 	_update_pile()
 	if placed >= total() and total() > 0:

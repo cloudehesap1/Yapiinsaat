@@ -38,11 +38,12 @@ func work_point(from: Vector3) -> Vector3:
 
 
 ## Görsel: elden hedefe uçan tuğla (yay çizerek)
-static func fly_brick(parent: Node, from: Vector3, to: Vector3, mat: Material, dur: float, delay: float, rot_to := 0.0, on_land := Callable(), arc := 0.45) -> void:
+static func fly_brick(parent: Node, from: Vector3, to: Vector3, mat: Material, dur: float, delay: float, rot_to := 0.0, on_land := Callable(), arc := 0.45, sx := 1.0) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = Vis.brick_mesh()
 	mi.material_override = mat
 	mi.top_level = true
+	mi.scale = Vector3(sx, 1.0, 1.0)
 	parent.add_child(mi)
 	mi.global_position = from
 	mi.visible = delay <= 0.0

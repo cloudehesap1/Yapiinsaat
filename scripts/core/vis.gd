@@ -379,22 +379,178 @@ static func sphere(parent: Node, r: float, pos: Vector3, material: Material, sca
 	return mi
 
 
-static func label(parent: Node, text: String, pos: Vector3, size := 48, color := Color(1, 0.95, 0.85)) -> Label3D:
-	var l := Label3D.new()
+## İstasyon etiketi: dünyada bir noktaya bağlı, arayüz katmanında net 2D olarak çizilir
+## (3D yazı yerine). kind: "station" (istasyon adı) / "info" (sayaç, durum)
+static func label(parent: Node, text: String, pos: Vector3, kind := "station", max_dist := 17.0) -> WorldTag:
+	var l := WorldTag.new()
 	l.text = text
 	l.position = pos
-	l.font_size = size
-	l.pixel_size = 0.006
-	l.modulate = color
-	l.outline_size = 10
-	l.outline_modulate = Color(0.12, 0.08, 0.05, 0.9)
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.no_depth_test = false
-	l.double_sided = true
-	l.layers = 2   # tabelalar: menü/sinematik kamerasında gizlenir
-	l.font = UITheme.font("title")
+	l.kind = kind
+	l.max_dist = max_dist
 	parent.add_child(l)
 	return l
+
+
+# ------------------------------------------------------------------ saydamlaşan çatılar
+## Oyuncu altına girince kamerayı kapatmasın diye noktalı (dither) saydamlaşan malzeme.
+## Gölge için ayrı, saydamlaşmayan kopya kullanılır.
+const FADE_SHADER := """
+shader_type spatial;
+uniform sampler2D noise_a : repeat_enable, filter_linear_mipmap;
+uniform vec3 c1 : source_color = vec3(0.47, 0.33, 0.20);
+uniform vec3 c2 : source_color = vec3(0.30, 0.20, 0.12);
+uniform float mode = 0.0;
+uniform float fade = 0.0;
+varying vec3 lp;
+varying vec3 ln;
+varying vec3 wp;
+void vertex() { lp = VERTEX; ln = abs(NORMAL); wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+float bayer(vec2 p) {
+	p = mod(floor(p), 4.0);
+	vec2 l = mod(p, 2.0);
+	vec2 h = floor(p / 2.0);
+	float b1 = 2.0 * l.x + 3.0 * l.y - 4.0 * l.x * l.y;
+	float b2 = 2.0 * h.x + 3.0 * h.y - 4.0 * h.x * h.y;
+	return (4.0 * b1 + b2 + 0.5) / 16.0;
+}
+void fragment() {
+	if (fade > 0.001 && bayer(FRAGCOORD.xy) < fade) { discard; }
+	vec3 c;
+	if (mode < 0.5) {
+		vec2 uv;
+		if (ln.x > 0.5) uv = vec2(lp.z * 9.0, lp.y * 0.6);
+		else if (ln.y > 0.5) uv = vec2(lp.z * 9.0, lp.x * 0.6);
+		else uv = vec2(lp.y * 9.0, lp.x * 0.6);
+		float g = texture(noise_a, vec2(uv.x * 0.12, uv.y * 0.04)).r;
+		float rings = sin(g * 40.0) * 0.5 + 0.5;
+		float n = texture(noise_a, uv * 0.3).r;
+		c = mix(c2, c1, rings * 0.7 + n * 0.3);
+	} else if (mode < 1.5) {
+		float s = texture(noise_a, vec2(wp.x * 0.5, wp.z * 7.0)).r;
+		float st = smoothstep(0.35, 0.65, fract(wp.x * 9.0 + s * 2.0));
+		c = mix(c2, c1, s * 0.7 + st * 0.3);
+	} else {
+		float n = texture(noise_a, wp.xz * 0.45 + vec2(wp.y * 0.3)).r;
+		float m = texture(noise_a, wp.xz * 2.3 + vec2(0.3, 0.7)).r;
+		c = mix(c2, c1, n) * (0.92 + 0.12 * m);
+	}
+	ALBEDO = c;
+	ROUGHNESS = 0.9;
+}
+"""
+
+
+static func fade_material(kind: String) -> ShaderMaterial:
+	var sh: Shader
+	if _cache.has("fade_shader"):
+		sh = _cache["fade_shader"]
+	else:
+		sh = Shader.new()
+		sh.code = FADE_SHADER
+		_cache["fade_shader"] = sh
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("noise_a", noise_tex(5, 0.03))
+	match kind:
+		"wood":
+			m.set_shader_parameter("mode", 0.0)
+		"wood_light":
+			m.set_shader_parameter("mode", 0.0)
+			m.set_shader_parameter("c1", Color(0.62, 0.48, 0.32))
+			m.set_shader_parameter("c2", Color(0.44, 0.32, 0.20))
+		"straw":
+			m.set_shader_parameter("mode", 1.0)
+			m.set_shader_parameter("c1", Color(0.86, 0.73, 0.46))
+			m.set_shader_parameter("c2", Color(0.6, 0.48, 0.28))
+		_:
+			m.set_shader_parameter("mode", 2.0)
+			m.set_shader_parameter("c1", Color(0.72, 0.57, 0.41))
+			m.set_shader_parameter("c2", Color(0.58, 0.44, 0.31))
+	return m
+
+
+# ------------------------------------------------------------------ yön halkası
+## Ustanın ayaklarının çevresinde yere çizilen ince halka + hedefi gösteren ok başı.
+## Kenarlar ekran çözünürlüğünden bağımsız yumuşatılır (her yakınlıkta keskin).
+const COMPASS_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
+uniform vec4 fill : source_color = vec4(1.0, 0.83, 0.4, 1.0);
+uniform vec4 edge : source_color = vec4(0.16, 0.09, 0.03, 0.6);
+uniform float alpha = 1.0;
+uniform float arrow = 1.0;
+float cross2(vec2 a, vec2 b) { return a.x * b.y - a.y * b.x; }
+float sd_tri(vec2 p, vec2 p0, vec2 p1, vec2 p2) {
+	vec2 e0 = p1 - p0; vec2 e1 = p2 - p1; vec2 e2 = p0 - p2;
+	vec2 v0 = p - p0; vec2 v1 = p - p1; vec2 v2 = p - p2;
+	vec2 pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);
+	vec2 pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);
+	vec2 pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);
+	float s = sign(e0.x * e2.y - e0.y * e2.x);
+	vec2 d = min(min(vec2(dot(pq0, pq0), s * cross2(v0, e0)), vec2(dot(pq1, pq1), s * cross2(v1, e1))), vec2(dot(pq2, pq2), s * cross2(v2, e2)));
+	return -sqrt(d.x) * sign(d.y);
+}
+void fragment() {
+	vec2 q = (UV - 0.5) * 2.0;
+	q.y = -q.y;
+	float aa = max(fwidth(q.x), fwidth(q.y)) * 1.1;
+	float r = length(q);
+	float pulse = 0.5 + 0.5 * sin(TIME * 3.4);
+	// ince halka; hedef tarafında daha belirgin
+	float ring_d = abs(r - 0.5) - 0.014;
+	float side = smoothstep(-0.35, 0.9, q.y / max(r, 0.0001));
+	float ring = (1.0 - smoothstep(-aa, aa, ring_d)) * (0.28 + 0.5 * side);
+	float ring_edge = (1.0 - smoothstep(-aa, aa, ring_d - 0.018)) * (0.18 + 0.3 * side);
+	// çentikli ok başı (halkanın önünde, hafifçe ileri itilen nabız)
+	float o = 0.025 * pulse;
+	float tri = sd_tri(q, vec2(0.0, 0.98 + o), vec2(-0.21, 0.66 + o), vec2(0.21, 0.66 + o));
+	float notch = sd_tri(q, vec2(-0.3, 0.6 + o), vec2(0.0, 0.775 + o), vec2(0.3, 0.6 + o));
+	float ad = max(tri, -notch);
+	float a_fill = (1.0 - smoothstep(-aa, aa, ad)) * arrow;
+	float a_edge = (1.0 - smoothstep(-aa, aa, ad - 0.03)) * arrow;
+	vec3 col = mix(edge.rgb, fill.rgb, clamp(a_fill + ring, 0.0, 1.0));
+	col = mix(col, vec3(1.0, 0.95, 0.8), a_fill * 0.25 * pulse);
+	float a = max(max(a_fill, a_edge * edge.a), max(ring * fill.a, ring_edge * edge.a));
+	ALBEDO = col;
+	ALPHA = a * alpha;
+}
+"""
+
+## Hedefte yere çizilen, dışa doğru yayılan yumuşak halka
+const TARGET_RING_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
+uniform vec4 fill : source_color = vec4(1.0, 0.83, 0.4, 1.0);
+void fragment() {
+	vec2 q = (UV - 0.5) * 2.0;
+	float r = length(q);
+	float aa = fwidth(r) * 1.2;
+	float base = (1.0 - smoothstep(-aa, aa, abs(r - 0.72) - 0.02)) * 0.75;
+	float t = fract(TIME * 0.6);
+	float wave = (1.0 - smoothstep(-aa, aa, abs(r - mix(0.3, 0.95, t)) - 0.012)) * (1.0 - t) * 0.6;
+	float glow = smoothstep(0.75, 0.3, r) * 0.08;
+	ALBEDO = fill.rgb;
+	ALPHA = max(max(base, wave), glow);
+}
+"""
+
+
+static func compass_material() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = COMPASS_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.render_priority = 2
+	return m
+
+
+static func target_ring_material() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = TARGET_RING_SHADER
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.render_priority = 1
+	return m
 
 
 static func static_box(parent: Node, size: Vector3, pos: Vector3, rot_y := 0.0) -> StaticBody3D:

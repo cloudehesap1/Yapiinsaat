@@ -29,7 +29,7 @@ func _ready() -> void:
 	var post := Vis.wood_material(false)
 	Vis.cyl(self, 0.05, 0.06, 1.6, Vector3(1.6, 0.8, 0.3), post)
 	Vis.box(self, Vector3(0.9, 0.45, 0.05), Vector3(1.6, 1.5, 0.3), Vis.wood_material(true))
-	Vis.label(self, "TESLİM", Vector3(1.6, 1.95, 0.3), 36)
+	Vis.label(self, "TESLİM ALANI", Vector3(1.6, 1.85, 0.3))
 
 
 func get_action(a: Actor) -> Dictionary:
@@ -39,16 +39,16 @@ func get_action(a: Actor) -> Dictionary:
 		if a.cart.load_count <= 0:
 			return {"id": "unload", "label": "Arabayı Boşalt", "enabled": false, "reason": "Araba boş — kurutma alanından yükle"}
 		if site.remaining_need(0) <= 0:
-			return {"id": "unload", "label": "Arabayı Boşalt", "enabled": false, "reason": "Bu proje için kerpiç yeterli"}
+			return {"id": "unload", "label": "Arabayı Boşalt", "enabled": false, "reason": "Ev için gereken kerpiç tamam"}
 		return {"id": "unload", "label": "Arabayı Boşalt (%d)" % a.cart.load_count, "enabled": true}
 	match a.inv.kind:
 		BrickInventory.Kind.DRY:
 			if site.remaining_need(0) <= 0:
-				return {"id": "deliver", "label": "Teslim Et", "enabled": false, "reason": "Bu proje için kerpiç yeterli"}
+				return {"id": "deliver", "label": "Teslim Et", "enabled": false, "reason": "Ev için gereken kerpiç tamam"}
 			return {"id": "deliver", "label": "Teslim Et (%d)" % a.inv.count, "enabled": true}
 		BrickInventory.Kind.STONE:
 			if site.remaining_need(1) <= 0:
-				return {"id": "deliver", "label": "Teslim Et", "enabled": false, "reason": "Bu projede taş gerekmiyor"}
+				return {"id": "deliver", "label": "Teslim Et", "enabled": false, "reason": "Bu evde taş gerekmiyor"}
 			return {"id": "deliver", "label": "Taş Teslim Et (%d)" % a.inv.count, "enabled": true}
 		BrickInventory.Kind.WET:
 			return {"id": "deliver", "label": "Teslim Et", "enabled": false, "reason": "Yaş tuğla inşaatta kullanılamaz — önce kurut"}

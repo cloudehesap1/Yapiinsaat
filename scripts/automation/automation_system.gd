@@ -118,7 +118,7 @@ func _build_collector(at: Vector3) -> void:
 	Vis.box(_arm, Vector3(2.4, 0.08, 0.08), Vector3(-0.9, 0, 0), wood)
 	Vis.box(_arm, Vector3(0.04, 0.9, 0.04), Vector3(-2.0, -0.45, 0), Vis.mat(Color(0.75, 0.66, 0.48), 1.0))
 	Vis.box(_arm, Vector3(0.36, 0.06, 0.28), Vector3(-2.0, -0.92, 0), light)
-	Vis.label(_collector, "TOPLAYICI", Vector3(0, 2.6, 0), 32)
+	Vis.label(_collector, "TOPLAYICI", Vector3(0, 2.3, 0), "station", 12.0)
 
 
 func _process(delta: float) -> void:

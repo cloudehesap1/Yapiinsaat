@@ -3,7 +3,7 @@ extends RefCounted
 ## Ortak arayüz dili: sıcak koyu ahşap/deri tonları, ince altın kenar, iki yazı tipi
 ## (başlık: Crimson Text, metin: Fira Sans). Abartılı parlaklık ve doygunluk yok.
 
-const BG := Color(0.11, 0.08, 0.06, 0.86)
+const BG := Color(0.11, 0.08, 0.06, 0.93)
 const BG_SOLID := Color(0.12, 0.09, 0.065, 0.97)
 const BG_SOFT := Color(0.2, 0.15, 0.11, 0.9)
 const LINE := Color(0.78, 0.62, 0.38, 0.75)

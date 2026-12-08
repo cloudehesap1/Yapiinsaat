@@ -28,7 +28,7 @@ var _guide_tw: Tween
 func _ready() -> void:
 	display_name = "Usta"
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | 4
 	_setup_actor()
 	_pivot = Node3D.new()
 	_pivot.name = "CamPivot"
@@ -115,6 +115,7 @@ func _physics_process(delta: float) -> void:
 			velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
 			velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
 			move_and_slide()
+			_post_move()
 			_feed_anim()
 			_update_camera(delta)
 			return
@@ -155,6 +156,7 @@ func _physics_process(delta: float) -> void:
 	velocity.x = hv.x
 	velocity.z = hv.z
 	move_and_slide()
+	_post_move()
 	_footsteps(delta, hv.length())
 	_feed_anim()
 	_update_camera(delta)
@@ -162,6 +164,39 @@ func _physics_process(delta: float) -> void:
 	if _scan_t <= 0.0:
 		_scan_t = 0.1
 		_scan_targets()
+
+
+## Oynanış alanı sınırı + güvenlik: konum/hız bozulursa (NaN) güvenli noktaya dön.
+var _bound_toast := 0.0
+var last_safe := Vector3.ZERO
+
+
+func _post_move() -> void:
+	var p := global_position
+	if not (is_finite(p.x) and is_finite(p.y) and is_finite(p.z)) or not (is_finite(velocity.x) and is_finite(velocity.z)):
+		velocity = Vector3.ZERO
+		global_position = last_safe
+		return
+	if p.y < -2.0:
+		p.y = 0.05
+	var b: Rect2 = world.get("bounds") if world != null and world.get("bounds") != null else Rect2(-1e6, -1e6, 2e6, 2e6)
+	var cx := clampf(p.x, b.position.x, b.end.x)
+	var cz := clampf(p.z, b.position.y, b.end.y)
+	if cx != p.x or cz != p.z:
+		p.x = cx
+		p.z = cz
+		if cx != global_position.x:
+			velocity.x = 0.0
+		if cz != global_position.z:
+			velocity.z = 0.0
+		_bound_toast -= get_physics_process_delta_time()
+		if _bound_toast <= 0.0 and input_enabled:
+			_bound_toast = 4.0
+			Game.toast.emit("Çalışma alanının sınırı — geri dön, usta")
+	else:
+		_bound_toast = maxf(_bound_toast - get_physics_process_delta_time(), 0.0)
+	global_position = p
+	last_safe = p
 
 
 func _feed_anim() -> void:

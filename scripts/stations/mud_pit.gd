@@ -53,8 +53,7 @@ func _build_mud() -> void:
 	Vis.cyl(self, 0.15, 0.15, 0.02, Vector3(-1.7, 0.28, 0.9), Vis.mud_material(), Vector3.ZERO, 12)
 	var sb := Vis.static_box(self, Vector3(size, 0.4, size), Vector3(0, 0.2, 0))
 	sb.collision_layer = 1
-	var lbl := Vis.label(self, "ÇAMUR HAZNESİ", Vector3(0, 1.6, 0), 40)
-	lbl.modulate = Color(1, 0.92, 0.75)
+	Vis.label(self, "ÇAMUR HAZNESİ", Vector3(0, 1.0, -0.6))
 
 
 func _build_stone() -> void:
@@ -72,7 +71,7 @@ func _build_stone() -> void:
 				add_child(mi)
 	Vis.sphere(self, 0.5, Vector3(1.6, 0.2, 0.5), Vis.mat(Color(0.5, 0.48, 0.45), 0.9), Vector3(1.2, 0.6, 1.0))
 	_body = Vis.static_box(self, Vector3(2.0, 1.0, 1.4), Vector3(0, 0.5, 0))
-	Vis.label(self, "TAŞ OCAĞI", Vector3(0, 1.8, 0), 40)
+	Vis.label(self, "TAŞ OCAĞI", Vector3(0, 1.4, 0))
 
 
 func set_active(on: bool) -> void:

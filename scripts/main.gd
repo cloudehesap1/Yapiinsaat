@@ -5,6 +5,9 @@ const PLAYER_SPAWN := Vector3(0.5, 0, 8.5)
 const MOLD_BASE := Vector3(-3.6, 0, -0.5)
 const MOLD_STEP := 1.8
 const MAX_MOLDS := 4
+## Oynanış alanı (usta bu dikdörtgenin dışına çıkamaz)
+const BOUNDS := Rect2(-15.5, -19.0, 30.0, 31.5)
+var bounds := BOUNDS
 
 var builder: WorldBuilder
 var player: PlayerController
@@ -16,7 +19,6 @@ var yard: DryingYard
 var cart: Wheelbarrow
 var sites: Array = []
 var automation: AutomationSystem
-var marker: Node3D
 var allow_save_in_test := false
 var objective_target := Vector3.ZERO
 var _objective := ""
@@ -25,9 +27,9 @@ var _obstacles: Array = []
 var _confetti: CPUParticles3D
 var _ring: MeshInstance3D
 var _guide: Node3D
-var _rewards: Array[Label3D] = []
-var _reward_i := 0
 var _reward_cool := 0.0
+var guide_target := Vector3.INF     # ekrandaki hedef işareti için (gizliyse INF)
+var pergola: Pergola
 var _idle_t := 0.0
 var state := "menu"          # menu / play
 var playing := false
@@ -62,7 +64,6 @@ func _ready() -> void:
 	automation = AutomationSystem.new()
 	automation.world = self
 	add_child(automation)
-	_build_marker()
 	_build_confetti()
 	if not wdata.is_empty():
 		_deserialize(wdata)
@@ -74,12 +75,13 @@ func _ready() -> void:
 	Game.upgrades_changed.connect(_apply_upgrades)
 	Game.project_completed.connect(_on_project_completed)
 	Game.brick_rewarded.connect(_on_brick_rewarded)
+	for s2 in sites:
+		(s2 as ConstructionSite).stage_reached.connect(_on_stage_reached)
 	_update_zones()
 	apply_settings()
 	tutorial = Tutorial.new()
 	tutorial.world = self
 	add_child(tutorial)
-	_build_reward_labels()
 	_build_guide_arrow()
 	# Başlangıç durumu: ana menü / yeni oyun sinematiği / doğrudan devam
 	var mode := Game.launch_mode
@@ -102,6 +104,10 @@ func _build_stations() -> void:
 	mud_pit.name = "MudPit"
 	mud_pit.position = Vector3(-7.2, 0, 2.4)
 	add_child(mud_pit)
+	pergola = Pergola.new()
+	pergola.name = "Pergola"
+	pergola.position = mud_pit.position
+	add_child(pergola)
 	stone_pile = MudPit.new()
 	stone_pile.stone = true
 	stone_pile.name = "StonePile"
@@ -145,28 +151,6 @@ func _add_site(i: int, done: bool) -> ConstructionSite:
 	s.completed.connect(_on_site_completed)
 	sites.append(s)
 	return s
-
-
-func _build_marker() -> void:
-	marker = Node3D.new()
-	marker.name = "ObjectiveMarker"
-	add_child(marker)
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.17
-	cm.bottom_radius = 0.0
-	cm.height = 0.32
-	cm.radial_segments = 4
-	var mi := MeshInstance3D.new()
-	mi.mesh = cm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(1.0, 0.78, 0.25)
-	m.emission_enabled = true
-	m.emission = Color(1.0, 0.6, 0.1)
-	m.emission_energy_multiplier = 0.8
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	marker.add_child(mi)
 
 
 func _build_confetti() -> void:
@@ -243,7 +227,7 @@ func _apply_upgrades() -> void:
 			m.set_cavities(Game.cavities())
 	var site := active_site()
 	var need_stone := site != null and site.bp.count_mat(1) > 0
-	stone_pile.set_active(need_stone or Game.level() >= 7)
+	stone_pile.set_active(need_stone)
 	automation.refresh(Game.conveyor_level(), site)
 	_update_zones()
 
@@ -254,30 +238,71 @@ func _on_site_completed(site: ConstructionSite) -> void:
 	Game.complete_project(site.index, site.bp.reward, site.bp.xp)
 
 
+## Evre bonusu: her evre bir kez (kayıtta tutulur), ekranda evre başlığı
+const STAGE_BONUS := [0, 10, 15, 20, 25]
+var stage_bonus: Array = STAGE_BONUS
+
+
+func _on_stage_reached(site: ConstructionSite, st: int) -> void:
+	if not playing:
+		return
+	var bonus := 0
+	if st > int(Game.stats.get("stage_bonus", 0)) and st < STAGE_BONUS.size():
+		Game.stats["stage_bonus"] = st
+		bonus = STAGE_BONUS[st]
+		Game.add_money(bonus)
+	ui.show_stage_banner(ConstructionBlueprint.stage_name(st), st, bonus)
+	Sfx.play("task", null, -6.0, 0.0)
+
+
+## Ev bitti: çatı ve kapı kurulur, kamera evin çevresinde ağır bir tur atar,
+## ardından sonuç kartı.
+var _finale_t := -1.0
+
+
 func _on_project_completed(index: int, reward: int, xp_gain: int) -> void:
 	var site: ConstructionSite = sites[index] if index < sites.size() else null
 	Sfx.play("complete", null, -2.0, 0.0)
-	if site != null:
-		_confetti.global_position = site.global_position + Vector3(0, site.bp.size.y + 0.5, 0)
-		_confetti.restart()
+	_apply_upgrades()
+	Game.save_game()
+	if site == null:
+		return
 	var noop := func(): pass
 	if not player.is_busy() and player.cart == null:
-		player.face_point(site.global_position if site != null else player.global_position)
+		player.face_point(site.global_position)
 		player.start_action("celebrate", 1.0, noop)
-	var next_title := ""
-	if Game.current_project < ConstructionBlueprint.PROJECT_COUNT:
-		var ns := _add_site(Game.current_project, false)
-		next_title = ns.bp.title
-		var tw := ns.create_tween()
-		ns.scale = Vector3(1, 0.01, 1)
-		tw.tween_interval(1.0)
-		tw.tween_property(ns, "scale", Vector3.ONE, 0.8).set_trans(Tween.TRANS_BACK)
-	_apply_upgrades()
-	var title := site.bp.title if site != null else ""
-	var bricks := site.total() if site != null else 0
-	var show_panel := func(): ui.show_completed(title, reward, xp_gain, next_title, bricks)
-	get_tree().create_timer(2.2).timeout.connect(show_panel)
-	Game.save_game()
+	var conf := func():
+		_confetti.global_position = site.global_position + Vector3(0, site.bp.size.y + 0.8, 0)
+		_confetti.restart()
+	get_tree().create_timer(2.3).timeout.connect(conf)
+	_finale_t = 0.0
+	ui.set_hud_visible(false)
+	ui.show_letterbox(true, "KERPİÇ EV TAMAMLANDI")
+	player.input_enabled = false
+	if menu_cam == null:
+		menu_cam = Camera3D.new()
+		menu_cam.fov = 50.0
+		add_child(menu_cam)
+	menu_cam.make_current()
+	var finish := func():
+		_finale_t = -1.0
+		ui.show_letterbox(false, "")
+		player.camera.make_current()
+		player.input_enabled = true
+		ui.set_hud_visible(true)
+		ui.show_completed(site.bp.title, reward, xp_gain, "", site.total())
+	get_tree().create_timer(7.0).timeout.connect(finish)
+
+
+func _update_finale(delta: float) -> void:
+	_finale_t += delta
+	var site: ConstructionSite = sites[0]
+	var c := site.global_position + Vector3(0, 1.3, 0)
+	var a := 0.35 + _finale_t * 0.16
+	var r := 9.5 - _finale_t * 0.25
+	var cp := c + Vector3(sin(a) * r, 2.4 + _finale_t * 0.12, cos(a) * r)
+	menu_cam.global_position = cp
+	menu_cam.look_at(c, Vector3.UP)
 
 
 # ------------------------------------------------------------------ hedef rehberi
@@ -291,7 +316,7 @@ func _compute_objective() -> void:
 	var target := Vector3.INF
 	var inv := player.inv
 	if site == null:
-		_objective = "Tüm projeler tamamlandı! Usta, şantiye senin."
+		_objective = "Kerpiç ev tamamlandı! Ellerine sağlık, usta."
 		objective_target = Vector3.INF
 		return
 	if player.cart != null:
@@ -299,10 +324,10 @@ func _compute_objective() -> void:
 			t = "El arabasını kurutma alanına götür ve kuru tuğla yükle"
 			target = yard.global_position
 		else:
-			t = "Arabayı şantiyedeki TESLİM alanına götür ve boşalt"
+			t = "Arabayı evin önündeki teslim alanına götür ve boşalt"
 			target = site.delivery.global_position
 	elif site.waiting_mat == 1 and site.stock[1] <= 0 and site.remaining_need(1) > 0 and inv.kind != BrickInventory.Kind.STONE:
-		t = "Bu sıra taş istiyor: Taş Ocağı'ndan taş al, şantiyeye teslim et"
+		t = "Bu sıra taş istiyor: Taş Ocağı'ndan taş al, teslim et"
 		target = stone_pile.global_position
 	else:
 		match inv.kind:
@@ -313,10 +338,10 @@ func _compute_objective() -> void:
 				t = "Yaş tuğlaları kurutma alanına diz"
 				target = yard.global_position
 			BrickInventory.Kind.DRY:
-				t = "Kuru tuğlaları şantiyedeki TESLİM alanına götür"
+				t = "Kuru tuğlaları evin önündeki teslim alanına götür"
 				target = site.delivery.global_position
 			BrickInventory.Kind.STONE:
-				t = "Taşları şantiyeye teslim et"
+				t = "Taşları teslim alanına götür"
 				target = site.delivery.global_position
 			_:
 				var pm := _first_mold(MoldStation.S.POURED)
@@ -335,7 +360,7 @@ func _compute_objective() -> void:
 					t = "Kuruyan tuğlaları topla"
 					target = yard.global_position
 				elif site.remaining_need(0) <= 0 and site.remaining_need(1) <= 0:
-					t = "Malzeme tamam — tuğlalar plandaki yerlerine diziliyor"
+					t = "Malzeme tamam — tuğlalar duvarlara diziliyor"
 					target = site.global_position
 				else:
 					t = "Çamur haznesinden çamur al"
@@ -359,52 +384,66 @@ func _first_mold(st: int) -> Vector3:
 func _process(delta: float) -> void:
 	if state == "menu":
 		_menu_t += delta
-		# usta ile hazne arası; yavaş, dar bir yay çizen sinematik kamera
-		var c := (player.global_position * 0.62 + mud_pit.global_position * 0.38) + Vector3(0, 0.75, 0)
-		var a := 0.55 + sin(_menu_t * 0.11) * 0.32
-		var cam_pos := c + Vector3(sin(a) * 4.6, 1.55 + sin(_menu_t * 0.17) * 0.12, cos(a) * 4.6)
-		menu_cam.global_position = cam_pos
-		var f := (c - cam_pos).normalized()
-		var right := f.cross(Vector3.UP).normalized()
-		menu_cam.look_at(c - right * 1.35, Vector3.UP)
-		marker.visible = false
-		_ring.visible = false
+		_update_menu_camera()
+		_hide_guides()
+		return
+	if _finale_t >= 0.0:
+		_update_finale(delta)
+		_hide_guides()
 		return
 	if not playing:
-		marker.visible = false
-		_ring.visible = false
-		if _guide != null:
-			_guide.visible = false
+		_hide_guides()
 		return
+	Game.stats["play_time"] = float(Game.stats.get("play_time", 0.0)) + delta
 	_reward_cool -= delta
-	_update_guide(delta)
 	_compute_objective()
 	var tgt := objective_target
 	var tut_active := tutorial.active()
+	var node: Interactable = null
 	if tut_active:
 		tgt = tutorial.target()
-	# Eğitim bittikten sonra işaret yalnızca oyuncu bir süre işlem yapmazsa çıkar
+		node = tutorial.target_node()
+	# Eğitim bittikten sonra rehber yalnızca oyuncu bir süre işlem yapmazsa çıkar
 	if player.velocity.length() > 0.3 or player.is_busy():
 		_idle_t = 0.0
 	else:
 		_idle_t += delta
 	var show := tgt != Vector3.INF and (tut_active or _idle_t > 14.0)
-	if show:
+	if show and not ui.is_modal_open():
 		var d := Vector2(player.global_position.x - tgt.x, player.global_position.z - tgt.z).length()
-		marker.visible = d > 2.6
-		marker.global_position = tgt + Vector3(0, 2.7 + sin(Time.get_ticks_msec() * 0.004) * 0.18, 0)
-		marker.rotation.y += delta * 2.0
-		_ring.visible = tut_active
-		_ring.global_position = Vector3(tgt.x, 0.03, tgt.z)
-		var pulse := 1.0 + 0.12 * sin(Time.get_ticks_msec() * 0.006)
-		_ring.scale = Vector3(pulse, 1.0, pulse)
+		var arrived := d < 2.6 or (node != null and node.in_range(player.global_position))
+		guide_target = tgt if not arrived else Vector3.INF
+		_ring.visible = tut_active and not arrived
+		_ring.global_position = Vector3(tgt.x, 0.035, tgt.z)
+		_update_guide(delta, tgt, not arrived and not player.anim.is_busy())
 	else:
-		marker.visible = false
-		_ring.visible = false
+		_hide_guides()
 	_autosave += delta
 	if _autosave > 15.0:
 		_autosave = 0.0
 		Game.save_game()
+
+
+func _hide_guides() -> void:
+	guide_target = Vector3.INF
+	if _ring != null:
+		_ring.visible = false
+	if _guide != null:
+		_guide.visible = false
+
+
+## Menü kamerası: çardağın altında çamur karan ustayı, çardağın kirişleri kadrajın
+## üstünü çerçeveleyecek şekilde alçaktan, ağır bir yayla çeker.
+func _update_menu_camera() -> void:
+	var pp := mud_pit.global_position
+	var c := (player.global_position * 0.6 + pp * 0.4) + Vector3(0, 0.95, 0)
+	var a := 0.62 + sin(_menu_t * 0.1) * 0.26
+	var r := 5.6 + sin(_menu_t * 0.13) * 0.25
+	var cam_pos := c + Vector3(sin(a) * r, 0.75 + sin(_menu_t * 0.17) * 0.08, cos(a) * r)
+	menu_cam.global_position = cam_pos
+	var f := (c - cam_pos).normalized()
+	var right := f.cross(Vector3.UP).normalized()
+	menu_cam.look_at(c - right * 1.45 + Vector3(0, 0.35, 0), Vector3.UP)
 
 
 # ------------------------------------------------------------------ durumlar
@@ -485,7 +524,11 @@ func start_play() -> void:
 	ui.set_hud_visible(true)
 	tutorial.begin()
 	if not tutorial.active():
-		Game.toast.emit("Kaldığın yerden devam — %s" % (active_site().bp.title if active_site() != null else "serbest çalışma"))
+		var asite := active_site()
+		if asite != null:
+			Game.toast.emit("Kaldığın yerden devam — %s · %%%d" % [asite.bp.title, int(asite.progress() * 100.0)])
+		else:
+			Game.toast.emit("Kerpiç evin tamamlandı — serbest çalışma")
 	Game.save_game()
 
 
@@ -500,140 +543,57 @@ func apply_settings() -> void:
 		sun.shadow_enabled = bool(Game.settings.get("shadows", true))
 
 
-# ------------------------------------------------------------------ akçe efektleri
-## Yeni başlayanlar için yön işareti: ustanın önünde, hedefe doğru sırayla
-## parlayan üç ince ok başı (navigasyon izi). Sade, küçük, oyunu kapatmaz.
-var _chev_mats: Array[StandardMaterial3D] = []
-var _chevs: Array[Node3D] = []
+# ------------------------------------------------------------------ yön rehberi
+## Yeni başlayanlar için: ustanın ayaklarının çevresinde yere çizilmiş ince bir halka
+## ve hedefi gösteren tek, keskin ok başı. Hedefte yumuşak yayılan bir halka; ekranda
+## da mesafeyi yazan küçük hedef işareti (arayüz çizer).
 var _guide_dir := Vector3.ZERO
-
-
-func _chevron_mesh(scale_: float) -> ArrayMesh:
-	# ok başı (V): dış kenar + kalınlık
-	var A := Vector2(-0.2, 0.07) * scale_
-	var B := Vector2(0, -0.13) * scale_
-	var C := Vector2(0.2, 0.07) * scale_
-	var D := Vector2(0.2, 0.14) * scale_
-	var E := Vector2(0, -0.06) * scale_
-	var F := Vector2(-0.2, 0.14) * scale_
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for tri in [[A, B, E], [A, E, F], [B, C, D], [B, D, E]]:
-		for v in tri:
-			var w: Vector2 = v
-			st.set_normal(Vector3.UP)
-			st.add_vertex(Vector3(w.x, 0, w.y))
-	return st.commit()
+var _guide_mat: ShaderMaterial
+var _guide_a := 0.0
 
 
 func _build_guide_arrow() -> void:
-	_guide = Node3D.new()
-	_guide.name = "GuideArrow"
+	_guide = MeshInstance3D.new()
+	_guide.name = "GuideCompass"
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(2.5, 2.5)
+	(_guide as MeshInstance3D).mesh = pm
+	_guide_mat = Vis.compass_material()
+	(_guide as MeshInstance3D).material_override = _guide_mat
+	(_guide as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_guide)
-	var shadow_mat := StandardMaterial3D.new()
-	shadow_mat.albedo_color = Color(0.16, 0.08, 0.02, 0.5)
-	shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	shadow_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	shadow_mat.no_depth_test = true
-	shadow_mat.render_priority = 10
-	var fg := _chevron_mesh(1.3)
-	var bg := _chevron_mesh(1.55)
-	for i in range(3):
-		var n := Node3D.new()
-		n.position = Vector3(0, 0, -0.4 * i)
-		_guide.add_child(n)
-		var sh := MeshInstance3D.new()
-		sh.mesh = bg
-		sh.material_override = shadow_mat
-		sh.position = Vector3(0, 0.03, 0.015)
-		sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.add_child(sh)
-		var mi := MeshInstance3D.new()
-		mi.mesh = fg
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.98, 0.7, 0.22, 0.95)
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.no_depth_test = true
-		m.render_priority = 11
-		mi.material_override = m
-		mi.position = Vector3(0, 0.045, 0)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.add_child(mi)
-		_chev_mats.append(m)
-		_chevs.append(n)
 	_guide.visible = false
-
-
-func _update_guide(delta: float) -> void:
-	var node: Interactable = tutorial.target_node() if tutorial.active() else null
-	if node == null or player.anim.is_busy() or ui.is_modal_open():
-		_guide.visible = false
-		return
-	var tp := node.global_position
-	var d := Vector3(tp.x - player.global_position.x, 0, tp.z - player.global_position.z)
-	if d.length() < 2.6 or node.in_range(player.global_position):
-		_guide.visible = false
-		return
-	var dir := d.normalized()
-	_guide_dir = _guide_dir.slerp(dir, 1.0 - exp(-12.0 * delta)) if _guide_dir.length() > 0.5 else dir
-	var f := _guide_dir.normalized()
-	_guide.visible = true
-	var pos := player.global_position + f * 1.4 + Vector3(0, 0.22, 0)
-	# Ok başları hedefi gösterir; yüzleri kameraya dönük kalır (her açıdan okunur)
-	var cam := get_viewport().get_camera_3d()
-	var n := Vector3.UP
-	if cam != null:
-		var to_cam := cam.global_position - pos
-		n = to_cam - f * to_cam.dot(f)
-		if n.length() < 0.01:
-			n = Vector3.UP
-		n = n.normalized()
-	var x := n.cross(-f).normalized()
-	_guide.global_transform = Transform3D(Basis(x, n, -f), pos)
-	# ileri doğru akan parıltı
-	var t := Time.get_ticks_msec() * 0.001
-	for i in range(_chev_mats.size()):
-		var ph := fposmod(t * 1.6 - i * 0.28, 1.0)
-		var glow := pow(maxf(0.0, sin(ph * PI)), 2.0)
-		_chev_mats[i].albedo_color = Color(0.98, 0.66 + 0.2 * glow, 0.2 + 0.3 * glow, 0.6 + 0.4 * glow)
-		_chevs[i].scale = Vector3.ONE * (0.92 + 0.12 * glow)
-
-
-func _build_reward_labels() -> void:
-	for i in range(10):
-		var l := Label3D.new()
-		l.text = "+1"
-		l.font_size = 56
-		l.pixel_size = 0.005
-		l.modulate = Color(1.0, 0.84, 0.38)
-		l.outline_size = 10
-		l.outline_modulate = Color(0.2, 0.12, 0.04, 0.9)
-		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		l.no_depth_test = true
-		l.visible = false
-		var f: Font = UITheme.font("title")
-		if f != null:
-			l.font = f
-		add_child(l)
-		_rewards.append(l)
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.9
-	tm.outer_radius = 1.05
-	tm.rings = 32
-	tm.ring_segments = 4
 	_ring = MeshInstance3D.new()
-	_ring.mesh = tm
-	var rm := StandardMaterial3D.new()
-	rm.albedo_color = Color(1.0, 0.8, 0.35, 0.7)
-	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_ring.material_override = rm
+	var rp := PlaneMesh.new()
+	rp.size = Vector2(2.6, 2.6)
+	_ring.mesh = rp
+	_ring.material_override = Vis.target_ring_material()
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ring.visible = false
 	add_child(_ring)
+
+
+func _update_guide(delta: float, tp: Vector3, want: bool) -> void:
+	var d := Vector3(tp.x - player.global_position.x, 0, tp.z - player.global_position.z)
+	if d.length() < 0.01:
+		want = false
+	_guide_a = move_toward(_guide_a, 1.0 if want else 0.0, delta * 4.0)
+	if _guide_a <= 0.001:
+		_guide.visible = false
+		return
+	if want:
+		var dir := d.normalized()
+		_guide_dir = _guide_dir.slerp(dir, 1.0 - exp(-10.0 * delta)) if _guide_dir.length() > 0.5 else dir
+	var f := _guide_dir.normalized() if _guide_dir.length() > 0.01 else Vector3.FORWARD
+	_guide.visible = true
+	var x := Vector3.UP.cross(-f).normalized()
+	var pos := Vector3(player.global_position.x, 0.04, player.global_position.z)
+	_guide.global_transform = Transform3D(Basis(x, Vector3.UP, -f), pos)
+	_guide_mat.set_shader_parameter("alpha", _guide_a)
+
+
+func guide_direction() -> Vector3:
+	return _guide_dir
 
 
 func _on_brick_rewarded(pos: Vector3) -> void:
@@ -643,18 +603,7 @@ func _on_brick_rewarded(pos: Vector3) -> void:
 	if _reward_cool > 0.0:
 		return
 	_reward_cool = 0.07
-	var l := _rewards[_reward_i % _rewards.size()]
-	_reward_i += 1
-	l.visible = true
-	l.global_position = pos + Vector3(0, 0.25, 0)
-	l.modulate.a = 1.0
-	l.scale = Vector3.ONE * 0.6
-	var tw := l.create_tween()
-	tw.tween_property(l, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_BACK)
-	tw.parallel().tween_property(l, "global_position", pos + Vector3(0, 1.1, 0), 0.9).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.9).set_delay(0.35)
-	var hide := func(): l.visible = false
-	tw.tween_callback(hide)
+	ui.popup_reward(pos + Vector3(0, 0.25, 0))
 	Sfx.play("tick", pos, -10.0, 0.15)
 
 

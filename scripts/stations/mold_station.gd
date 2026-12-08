@@ -70,6 +70,8 @@ func _build() -> void:
 		w.visible = false
 		add_child(w)
 		_wet.append(w)
+	if index == 0:
+		Vis.label(self, "KALIP TEZGÂHI", Vector3(0, 0.75, 0))
 	_apply_visual()
 
 

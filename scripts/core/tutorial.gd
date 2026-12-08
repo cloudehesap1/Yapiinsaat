@@ -104,10 +104,10 @@ func desc() -> String:
 			return "Kuruyan tuğlaları kurutma alanından topla."
 		5:
 			if site != null:
-				return "Kuru tuğlaları %s şantiyesindeki TESLİM halkasına götür." % site.bp.title
+				return "Kuru tuğlaları evin önündeki teslim alanına götür."
 			return "İnşaat alanına git."
 		6:
-			return "TESLİM alanında ‘Teslim Et’e bas — tuğlalar plandaki yerlerine kendiliğinden dizilir."
+			return "Teslim alanında ‘Teslim Et’e bas — tuğlalar evin duvarlarına kendiliğinden dizilir."
 		7:
 			return "Yerleşen her tuğla 1 akçe kazandırır. Akçeni ‘Yetenekler’de ustalığını geliştirmek için harca."
 	return ""
@@ -178,9 +178,9 @@ func bubble() -> String:
 				return "Tuğlalar kuruyor… %d sn" % int(ceil(n))
 			return "Kurutma alanına git"
 		5:
-			return "Tuğlaları şantiyeye taşı"
+			return "Tuğlaları inşaata taşı"
 		6:
-			return "TESLİM halkasına git"
+			return "Teslim alanına gir"
 		7:
 			return "Akçe kazandın! Yetenekler'e bak"
 	return ""
@@ -254,7 +254,7 @@ func _process(delta: float) -> void:
 		if active():
 			_guide()
 		else:
-			Game.toast.emit("Eğitim tamamlandı — artık şantiye senin, usta!")
+			Game.toast.emit("İlk adımlar tamam — şimdi evi bitir, usta!")
 		Game.save_game()
 	# Yanlış yöne uzun süre gidilirse yardım
 	_help_t += delta
@@ -263,7 +263,7 @@ func _process(delta: float) -> void:
 		_help_t = 0.0
 		var d := (world.get("player") as Node3D).global_position.distance_to(tg)
 		if d > 30.0:
-			Game.toast.emit("Hedef uzakta: sarı oku ve halkayı takip et")
+			Game.toast.emit("Hedef uzakta: yerdeki oku takip et")
 
 
 func _guide() -> void:

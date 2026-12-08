@@ -219,18 +219,6 @@ func _village() -> void:
 func _production_props() -> void:
 	var wood := Vis.wood_material(false)
 	var light := Vis.wood_material(true)
-	var cloth := Vis.mat(Color(0.86, 0.8, 0.66), 1.0)
-	var cloth2 := Vis.mat(Color(0.7, 0.36, 0.24), 1.0)
-	# kalıp tezgâhlarının üstünde gölgelik
-	var c := Vector3(-3.6, 0, 2.2)
-	for p in [Vector3(-1.3, 0, -3.2), Vector3(1.3, 0, -3.2), Vector3(-1.3, 0, 3.6), Vector3(1.3, 0, 3.6)]:
-		Vis.cyl(root, 0.05, 0.06, 2.6, c + (p as Vector3) + Vector3(0, 1.3, 0), wood)
-	# çıtalı gölgelik (kamera aralıklardan görür, zemine çizgili gölge düşer)
-	Vis.box(root, Vector3(0.12, 0.12, 7.2), c + Vector3(-1.3, 2.62, 0.2), wood)
-	Vis.box(root, Vector3(0.12, 0.12, 7.2), c + Vector3(1.3, 2.62, 0.2), wood)
-	for k in range(12):
-		Vis.box(root, Vector3(3.0, 0.04, 0.2), c + Vector3(0, 2.72, -3.2 + k * 0.62), light)
-	Vis.box(root, Vector3(0.6, 0.02, 7.0), c + Vector3(-1.55, 2.4, 0.2), cloth2, Vector3(0, 0, 0.9))
 	# küpler, sandıklar, saman balyaları, kereste
 	var jar := Vis.mat(Color(0.66, 0.42, 0.28), 0.7)
 	for i in range(5):

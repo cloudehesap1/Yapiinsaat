@@ -180,6 +180,11 @@ func _phase1() -> void:
 	var ms: MenuMudScene = world.get("menu_scene")
 	_log("Menüde usta çamur yapıyor (çapayla karıştırma)", ms != null and ms.active and p.rig.anim_player.current_animation == "mix_mud" and ms._hoe.visible,
 		"anim=%s" % p.rig.anim_player.current_animation)
+	var perg: Pergola = world.get("pergola")
+	var pit_m: MudPit = world.get("mud_pit")
+	_log("Çardak tam çamur haznesinin üstünde", perg != null and Vector2(perg.global_position.x - pit_m.global_position.x, perg.global_position.z - pit_m.global_position.z).length() < 0.05, "")
+	_log("Menüde çardak örtüsü saydamlaşmıyor (kamera alçakta)", perg.fade_amount() < 0.05, "fade=%.2f" % perg.fade_amount())
+	_log("Sahnede 3D yazı yok (tüm etiketler 2D)", get_tree().root.find_children("*", "Label3D", true, false).is_empty(), "")
 	await _shot("menu")
 	var wt := 0.0
 	while not (ms._bucket.visible and p.rig.anim_player.current_animation == "pour_mud") and wt < 14.0:
@@ -210,6 +215,12 @@ func _phase1() -> void:
 	var dotp := fwd_g.normalized().dot(to_t.normalized())
 	_log("Yön oku hedefi (çamur haznesi) gösteriyor", guide.visible and dotp > 0.9, "yön uyumu=%.2f" % dotp)
 	_log("Baloncuk ne yapılacağını söylüyor", ui._bubble.visible and ui._bubble_lbl.text == "Çamur haznesine git", "'%s'" % ui._bubble_lbl.text)
+	_log("Ekranda hedef işareti ve mesafe var", ui._waypoint.visible and ui._waypoint._lbl.text.ends_with(" m"), "'%s'" % ui._waypoint._lbl.text)
+	var tags_on := 0
+	for tp in ui._tag_pool:
+		if (tp as Control).visible:
+			tags_on += 1
+	_log("İstasyon etiketleri ekranda (2D)", tags_on >= 1, "görünen=%d" % tags_on)
 	await _shot("hud_start")
 	_log("Karakter: Mixamo FBX yüklendi", rig != null and rig.ok and lib != null and lib.missing.is_empty(),
 		"kemik=%d, klip=%d" % [rig.skeleton.get_bone_count(), lib.library.get_animation_list().size()])
@@ -232,6 +243,8 @@ func _phase1() -> void:
 	await _frames(12)
 	_log("Hedefte baloncuk hangi butona basılacağını söylüyor", ui._bubble_lbl.text.contains("Çamur Al"), "'%s'" % ui._bubble_lbl.text)
 	_log("Hedefe varınca yön oku gizlenir", not guide.visible, "")
+	await _wait(0.6)
+	_log("Usta çardağın altında: örtü saydamlaştı", perg.fade_amount() > 0.5, "fade=%.2f" % perg.fade_amount())
 	await _shot("bubble_at_pit")
 	await _do_interact(pit, ["pick_up"], "Çamur alır (Pick Up)")
 	await _frames(10)
@@ -305,33 +318,11 @@ func _phase1() -> void:
 	var money_a := Game.money
 	var again := Game.reward_brick(site.index, 0)
 	_log("Aynı tuğlaya ikinci ödül verilmez", not again and Game.money == money_a, "")
-	# --- Tamamlama: kalan tuğlalar (test hızlandırması: doğrudan stoğa)
-	var remain := site.total() - site.placed
-	var money_b := Game.money
-	site.receive_direct(0, site.remaining_need(0))
-	Engine.time_scale = 3.0
-	tt = 0.0
-	var mid_shot := false
-	while not site.complete and tt < 90.0:
-		await _wait(0.2)
-		tt += 0.2
-		if not mid_shot and site.placed > site.total() / 2:
-			mid_shot = true
-			Engine.time_scale = 1.0
-			await _shot("reward_popups")
-			Engine.time_scale = 3.0
-	Engine.time_scale = 1.0
-	await _wait(0.5)
-	var gained := Game.money - money_b
-	var bonus := int(round(site.bp.reward * Game.bonus_mult()))
-	_log("Yapı tamamlandı: tuğla akçesi + bonus", site.complete and gained == remain + bonus, "kazanç=%d (tuğla %d + bonus %d)" % [gained, remain, bonus])
-	_log("Ödül verilen tuğla sayısı = toplam", Game.rewarded_count(site.index) == site.total(), "%d / %d" % [Game.rewarded_count(site.index), site.total()])
-	await _wait(2.5)
-	await _shot("completed_panel")
-	if ui.is_modal_open():
-		ui._close(ui._done_panel)
-	var next: ConstructionSite = world.call("active_site")
-	_log("Sonraki proje açıldı", next != null and next.index == 1, next.bp.title if next != null else "")
+	_log("Tek hedef: kerpiç ev (4 duvar, kapı, pencereler)", site.bp.title == "Kerpiç Ev" and site.bp.wall_segments().size() == 5 and site.bp.rows == 12, "tuğla=%d, sıra=%d" % [site.total(), site.bp.rows])
+	var halves := 0
+	for hv in site.bp.halves:
+		halves += hv
+	_log("Açıklık kenarlarında yarım tuğla", halves > 0, "yarım=%d" % halves)
 	# --- Yetenekler: gerçek etkiler
 	Game.add_money(4000)
 	var sp0 := p.max_speed(false, true)
@@ -385,10 +376,15 @@ func _phase1() -> void:
 	_log("Arabada tuğlalar", cart.load_count >= 8, "yük=%d" % cart.load_count)
 	await _shot("cart")
 	var money_c := Game.money
-	await _walk_to(next.delivery.global_position + Vector3(0, 0, 0.9), 1.0, 0.8, 50.0)
-	await _do_interact(next.delivery, ["put_down"], "Arabayı şantiyede boşaltır")
+	var placed_c := site.placed
+	var sb_c := int(Game.stats.get("stage_bonus", 0))
+	await _walk_to(site.delivery.global_position + Vector3(0, 0, 0.9), 1.0, 0.8, 50.0)
+	await _do_interact(site.delivery, ["put_down"], "Arabayı inşaatta boşaltır")
 	await _wait(4.0)
-	_log("Arabadan teslim → yerleşen her tuğla 1 akçe", Game.money - money_c == next.placed, "yerleşen=%d, akçe +%d" % [next.placed, Game.money - money_c])
+	var stage_b := 0
+	for k in range(sb_c + 1, int(Game.stats.get("stage_bonus", 0)) + 1):
+		stage_b += int((world.get("stage_bonus") as Array)[k])
+	_log("Arabadan teslim → yerleşen her tuğla 1 akçe", Game.money - money_c == site.placed - placed_c + stage_b, "yerleşen=%d, akçe +%d (evre bonusu %d)" % [site.placed - placed_c, Game.money - money_c, stage_b])
 	p.drop()
 	await _frames(5)
 	# --- Bant
@@ -399,11 +395,11 @@ func _phase1() -> void:
 	var okb := Game.buy_skill("usta_organizasyonu")
 	await _frames(10)
 	_log("Usta Organizasyonu: toplayıcı + bant kuruldu", okb and auto.path.size() >= 2, "")
-	var del1 := next.delivered[0]
+	var del1 := site.delivered[0]
 	Engine.time_scale = 3.0
 	await _wait(45.0)
 	Engine.time_scale = 1.0
-	_log("Toplayıcı + bant şantiyeye taşıyor", next.delivered[0] > del1, "teslim %d → %d" % [del1, next.delivered[0]])
+	_log("Toplayıcı + bant inşaata taşıyor", site.delivered[0] > del1, "teslim %d → %d" % [del1, site.delivered[0]])
 	_log("Oyunda yalnızca yaşlı usta var", _humans() == 1 and get_tree().root.find_children("Worker*", "", true, false).is_empty(), "insan=%d" % _humans())
 	await _shot("hud_late")
 	# --- Kayıt
@@ -411,8 +407,8 @@ func _phase1() -> void:
 	Game.save_game()
 	var save := Game.read_save()
 	_log("Kayıt: yetenekler, ödül kimlikleri, eğitim yazıldı", save.has("skills") and save.has("rewarded") and int(save.get("tutorial_step", -1)) == 8, "")
-	var expect := {"money": Game.money, "project": Game.current_project, "placed": next.launched,
-		"rewarded1": Game.rewarded_count(1), "skills": Game.skills.duplicate()}
+	var expect := {"money": Game.money, "project": Game.current_project, "placed": site.launched,
+		"rewarded0": Game.rewarded_count(0), "skills": Game.skills.duplicate()}
 	var f := FileAccess.open("user://autotest_expect.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(expect))
 	f.close()
@@ -434,7 +430,7 @@ func _phase2() -> void:
 	var site: ConstructionSite = world.call("active_site")
 	_log("Yeniden açılış: kaldığı yerden devam", Game.loaded_from_save and world.get("state") == "play", "")
 	_log("Akçe korundu (yeniden girişte ödül tekrarlanmadı)", Game.money == int(expect["money"]), "%d / %d" % [Game.money, int(expect["money"])])
-	_log("Ödül kimlikleri korundu", Game.rewarded_count(1) == int(expect["rewarded1"]), "%d" % Game.rewarded_count(1))
+	_log("Ödül kimlikleri korundu", Game.rewarded_count(0) == int(expect["rewarded0"]), "%d" % Game.rewarded_count(0))
 	var sk: Dictionary = expect["skills"]
 	var sk_ok := true
 	for k in sk.keys():
@@ -448,6 +444,80 @@ func _phase2() -> void:
 	_log("Kayıttan sonra eski tuğla tekrar ödül vermez", not r0 and Game.money == m0, "")
 	_log("Yalnızca yaşlı usta var (yeniden açılış)", _humans() == 1, "")
 	await _shot("after_reload")
+	# --- Harita sınırı: usta uzaktaki köye yürüyemez
+	var bnd: Rect2 = world.get("bounds")
+	await _walk_to(Vector3(40, 0, 6), 1.0, 0.5, 9.0)
+	var bp_ := p.global_position
+	_log("Harita sınırı: usta alanın dışına çıkamaz", bp_.x <= bnd.end.x + 0.05 and bp_.x >= bnd.end.x - 1.0, "x=%.2f sınır=%.2f" % [bp_.x, bnd.end.x])
+	await _walk_to(Vector3(-14, 0, 28), 1.0, 0.5, 9.0)
+	_log("Harita sınırı (güney köy evleri)", p.global_position.z <= bnd.end.y + 0.05, "z=%.2f" % p.global_position.z)
+	# --- Evi bitir (test hızlandırması: kalan tuğlalar doğrudan stoğa)
+	var remain := site.total() - site.placed
+	var money_b := Game.money
+	var sb0 := int(Game.stats.get("stage_bonus", 0))
+	await _walk_to(site.delivery.global_position + Vector3(2.5, 0, 2.5), 1.0, 0.8, 40.0)
+	site.receive_direct(0, site.remaining_need(0))
+	Engine.time_scale = 4.0
+	var tt := 0.0
+	var mid_shot := false
+	var lintel_ok := false
+	while not site.complete and tt < 120.0:
+		await _wait(0.2)
+		tt += 0.2
+		if not mid_shot and site.current_row() >= 9:
+			mid_shot = true
+			Engine.time_scale = 1.0
+			await _wait(0.3)
+			lintel_ok = true
+			for l in site._lintels:
+				if int(l[0]) <= 8 and not (l[1] as Node3D).visible:
+					lintel_ok = false
+			await _shot("house_walls")
+			Engine.time_scale = 4.0
+	Engine.time_scale = 1.0
+	_log("Pencere üstlerine lento oturdu (sırası gelince)", lintel_ok, "")
+	await _wait(3.0)
+	await _shot("finale")
+	await _wait(5.5)
+	var gained := Game.money - money_b
+	var bonus := int(round(site.bp.reward * Game.bonus_mult()))
+	var stage_b := 0
+	for k in range(sb0 + 1, (world.get("stage_bonus") as Array).size()):
+		stage_b += int((world.get("stage_bonus") as Array)[k])
+	_log("Ev tamamlandı: tuğla akçesi + evre + tamamlama bonusu", site.complete and gained == remain + bonus + stage_b, "kazanç=%d (tuğla %d + evre %d + bonus %d)" % [gained, remain, stage_b, bonus])
+	_log("Ödül verilen tuğla sayısı = toplam", Game.rewarded_count(0) == site.total(), "%d / %d" % [Game.rewarded_count(0), site.total()])
+	_log("Çatı, kapı ve pencereler kuruldu", site._roof != null, "")
+	var ui0: UIManager = world.get("ui")
+	_log("Sonuç kartı açıldı", ui0._done_panel.visible, "")
+	await _shot("completed_panel")
+	if ui0.is_modal_open():
+		ui0._close(ui0._done_panel)
+	await _frames(10)
+	# --- Duvar çarpışması: usta duvarın içinden geçemez, kapıdan girer
+	var hz := site.bp.size.z * 0.5
+	var hx := site.bp.size.x * 0.5
+	await _walk_to(site.global_position + Vector3(hx + 1.6, 0, 0), 1.0, 0.4, 30.0)
+	await _walk_to(site.global_position, 1.0, 0.3, 4.0)
+	var lp := site.to_local(p.global_position)
+	var pos_ok := is_finite(p.global_position.x) and is_finite(p.global_position.z)
+	_log("Duvara çarpınca içinden geçmez, oyun akar", pos_ok and lp.x > hx - 0.05, "yerel x=%.2f duvar=%.2f" % [lp.x, hx])
+	var cols := [Vector3(hx + 1.0, 0, -hz - 1.0), Vector3(-hx - 1.0, 0, -hz - 1.0), Vector3(-hx - 1.0, 0, hz + 1.0)]
+	for c in cols:
+		await _walk_to(site.global_position + c, 1.0, 0.6, 12.0)
+		await _walk_to(site.global_position, 1.0, 0.3, 2.5)
+	_log("Duvarlara defalarca çarpma: konum geçerli, donma yok", is_finite(p.global_position.x) and is_finite(p.global_position.z), str(p.global_position))
+	await _walk_to(site.global_position + Vector3(0, 0, hz + 1.6), 1.0, 0.4, 25.0)
+	await _walk_to(site.global_position + Vector3(0, 0, hz - 1.2), 0.6, 0.3, 8.0)
+	await _walk_to(site.global_position + Vector3(0, 0, 0), 0.6, 0.4, 6.0)
+	lp = site.to_local(p.global_position)
+	_log("Kapıdan evin içine girilir", lp.z < hz - 0.8 and absf(lp.x) < hx, "yerel=%s" % str(lp))
+	await _wait(0.8)
+	_log("İçerideyken dam saydamlaşır", site.roof_fade() > 0.5, "fade=%.2f" % site.roof_fade())
+	await _shot("inside_house")
+	var perg2: Pergola = world.get("pergola")
+	await _walk_to(perg2.global_position + Vector3(2.6, 0, 0), 1.0, 0.4, 30.0)
+	await _walk_to(perg2.global_position + Vector3(1.95, 0, 1.95), 1.0, 0.2, 3.0)
+	_log("Çardak direğine çarpma: konum geçerli", is_finite(p.global_position.x), str(p.global_position))
 	var ui2: UIManager = world.get("ui")
 	ui2.open_shop()
 	var icons_ok := true

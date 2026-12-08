@@ -499,6 +499,7 @@ func _build_guide_arrow() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.position.y = float(layer[1])
 		_guide.add_child(mi)
+	_guide.scale = Vector3(1.55, 1.0, 1.55)
 	_guide.visible = false
 
 
@@ -509,11 +510,11 @@ func _update_guide(delta: float) -> void:
 		return
 	var tp := node.global_position
 	var d := Vector3(tp.x - player.global_position.x, 0, tp.z - player.global_position.z)
-	if d.length() < 2.6 or node.in_range(player.global_position):
+	if d.length() < 3.0 or node.in_range(player.global_position):
 		_guide.visible = false
 		return
 	var dir := d.normalized()
-	var pulse := 1.15 + 0.22 * sin(Time.get_ticks_msec() * 0.006)
+	var pulse := 1.85 + 0.28 * sin(Time.get_ticks_msec() * 0.006)
 	_guide.visible = true
 	_guide.global_position = player.global_position + dir * pulse + Vector3(0, 0.0, 0)
 	var want := atan2(-dir.x, -dir.z)

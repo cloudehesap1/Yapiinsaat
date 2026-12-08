@@ -277,10 +277,12 @@ func drop() -> bool:
 		return true
 	if inv.is_empty():
 		return false
-	if inv.kind == BrickInventory.Kind.MUD:
+	if not BrickInventory.is_brick(inv.kind):
+		# kova (toprak/su/çamur) boşaltılır, saman bırakılır
+		var was := inv.kind
 		var discard := func():
 			inv.clear()
-			Sfx.play("splat", global_position, -4.0)
+			Sfx.play("pour" if was == BrickInventory.Kind.WATER else ("straw" if was == BrickInventory.Kind.STRAW else "splat"), global_position, -4.0)
 		start_action("place_brick", 0.5, discard)
 		return true
 	var k := inv.kind

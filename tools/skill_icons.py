@@ -466,11 +466,268 @@ def icon_usta_teknigi():
     star(d, x, y, r*0.55, (255,240,190), 5)
     return c.img
 
+
+WATER  = [(120,176,200),(86,140,168),(64,110,138)]
+SOILC  = [(150,112,74),(122,90,58),(98,72,46)]
+STONE  = [(176,170,160),(140,134,126),(112,106,100)]
+
+def bucket(d, cx, cy, r, fill_col=None, tilt=0):
+    # ahşap kova (önden 3/4 görünüm)
+    h = r*1.15
+    d.polygon([(cx-r,cy-h*0.5),(cx+r,cy-h*0.5),(cx+r*0.8,cy+h*0.5),(cx-r*0.8,cy+h*0.5)], fill=WOOD[1], outline=LINE, width=7)
+    for k in range(1,4):
+        x = cx - r + 2*r*k/4
+        d.line([(x, cy-h*0.5+4),(cx-r*0.8+1.6*r*k/4, cy+h*0.5-4)], fill=WOOD[2], width=4)
+    d.ellipse([cx-r,cy-h*0.5-r*0.32,cx+r,cy-h*0.5+r*0.32], fill=WOOD[2], outline=LINE, width=7)
+    if fill_col:
+        d.ellipse([cx-r*0.82,cy-h*0.5-r*0.24,cx+r*0.82,cy-h*0.5+r*0.24], fill=fill_col)
+    d.line([(cx-r*0.95,cy-h*0.15),(cx+r*0.95,cy-h*0.15)], fill=METAL[2], width=10)
+    d.line([(cx-r*0.86,cy+h*0.3),(cx+r*0.86,cy+h*0.3)], fill=METAL[2], width=10)
+    d.arc([cx-r*0.95,cy-h*0.5-r*1.3,cx+r*0.95,cy-h*0.5+r*0.6], 200, 340, fill=METAL[1], width=8)
+
+def gear(d, gx, gy, gr, col=GOLD):
+    for k in range(10):
+        an=k*math.pi/5
+        d.line([(gx+math.cos(an)*gr*0.7,gy+math.sin(an)*gr*0.7),(gx+math.cos(an)*gr*1.15,gy+math.sin(an)*gr*1.15)], fill=col, width=int(gr*0.38))
+    d.ellipse([gx-gr*0.85,gy-gr*0.85,gx+gr*0.85,gy+gr*0.85], fill=col, outline=LINE, width=6)
+    d.ellipse([gx-gr*0.32,gy-gr*0.32,gx+gr*0.32,gy+gr*0.32], fill=(70,50,34))
+
+def icon_kuyu():
+    c = Canvas(120, 512, 640)
+    c.ellipse_shadow(512, 760, 300, 110)
+    d = c.d
+    # taş bilezik
+    d.ellipse([250,520,774,700], fill=STONE[2], outline=LINE, width=8)
+    d.rectangle([250,610,774,760], fill=STONE[1])
+    for i in range(6):
+        x=250+i*88
+        d.line([(x,610),(x,760)], fill=STONE[2], width=5)
+    d.line([(250,685),(774,685)], fill=STONE[2], width=5)
+    d.ellipse([250,690,774,830], fill=STONE[1], outline=LINE, width=8)
+    d.rectangle([258,600,766,762], fill=None)
+    d.ellipse([250,520,774,700], fill=STONE[0], outline=LINE, width=8)
+    d.ellipse([300,548,724,672], fill=(40,58,64), outline=LINE, width=6)
+    d.ellipse([360,580,664,640], fill=WATER[1])
+    # direkler ve çıkrık
+    for x in (290, 734):
+        d.rectangle([x-22,200,x+22,620], fill=WOOD_D[1], outline=LINE, width=7)
+    d.rectangle([270,250,754,300], fill=WOOD[1], outline=LINE, width=7)
+    d.line([(512,300),(512,470)], fill=(220,200,160), width=8)
+    bucket(d, 512, 520, 62, WATER[0])
+    # çatı
+    d.polygon([(200,240),(512,90),(824,240),(800,262),(512,124),(224,262)], fill=(150,70,52), outline=LINE, width=7)
+    star(d, 840, 420, 40)
+    return c.img
+
+def icon_toprak():
+    c = Canvas(120, 512, 640)
+    c.ellipse_shadow(512, 740, 330, 110)
+    d = c.d
+    d.chord([170,430,860,900], 180, 360, fill=SOILC[1], outline=LINE, width=8)
+    d.chord([230,470,700,840], 180, 360, fill=SOILC[0])
+    for _ in range(70):
+        x=random.uniform(240,800); y=random.uniform(560,660)
+        d.ellipse([x-6,y-4,x+6,y+4], fill=SOILC[2])
+    # kürek
+    d.line([(690,180),(560,560)], fill=LINE, width=30)
+    d.line([(690,180),(560,560)], fill=WOOD[0], width=18)
+    d.polygon([(520,540),(610,560),(590,680),(500,650)], fill=METAL[1], outline=LINE, width=7)
+    d.rectangle([660,160,730,190], fill=WOOD_D[1], outline=LINE, width=5)
+    bucket(d, 300, 640, 70, SOILC[0])
+    up_arrow(d, 830, 230, 300, 70)
+    return c.img
+
+def trough_scene(c, mud=True, arms=False):
+    d=c.d
+    P=c.P
+    c.shadow(-1.5,-1.5,3.0,3.0)
+    c.box(-1.5,-1.5,0,3.0,3.0,0.55,WOOD_D,key=-5)
+    c.flush()
+    d=c.d
+    pts=[P(-1.3,-1.3,0.56),P(1.3,-1.3,0.56),P(1.3,1.3,0.56),P(-1.3,1.3,0.56)]
+    d.polygon(pts, fill=MUD_G[1] if mud else WATER[1])
+    straw_specks(c.img, pts, 120)
+    gloss(c, -1.2, -1.0, 0.56, 2.2, 2.0, 3)
+    return d
+
+def icon_tekne():
+    c = Canvas(130, 512, 600)
+    d = trough_scene(c)
+    up_arrow(d, 820, 160, 300, 70)
+    return c.img
+
+def icon_kolay_toplama():
+    c = Canvas(120, 500, 620)
+    c.ellipse_shadow(500, 760, 300, 90)
+    d = c.d
+    # sepet
+    d.polygon([(250,470),(760,470),(700,780),(310,780)], fill=STRAW[1], outline=LINE, width=8)
+    for k in range(1,8):
+        y=470+k*40
+        d.line([(250+(k*40)*0.19,y),(760-(k*40)*0.19,y)], fill=STRAW[2], width=6)
+    for k in range(1,9):
+        x=250+k*57
+        d.line([(x,470),(310+k*(390/9),780)], fill=STRAW[2], width=5)
+    # içinde kerpiçler
+    for i in range(3):
+        d.polygon([(300+i*140,470),(420+i*140,420),(470+i*140,450),(350+i*140,500)], fill=BR_DRY[0], outline=LINE, width=6)
+    d.ellipse([240,440,770,500], outline=LINE, width=8)
+    d.arc([300,200,710,640], 190, 350, fill=WOOD[0], width=26)
+    speed_lines(d, [(120,520,220,520),(110,590,210,590)], GOLD, 16)
+    return c.img
+
+def icon_oto_su():
+    c = Canvas(120, 512, 640)
+    c.ellipse_shadow(512, 780, 320, 90)
+    d=c.d
+    cx,cy,r=430,470,250
+    for k in range(10):
+        a=k*math.pi/5
+        d.line([(cx,cy),(cx+math.cos(a)*r,cy+math.sin(a)*r)], fill=WOOD[1], width=20)
+    d.ellipse([cx-r,cy-r,cx+r,cy+r], outline=LINE, width=34)
+    d.ellipse([cx-r,cy-r,cx+r,cy+r], outline=WOOD[0], width=20)
+    for k in range(10):
+        a=k*math.pi/5+0.3
+        bx,by=cx+math.cos(a)*r,cy+math.sin(a)*r
+        d.rectangle([bx-26,by-20,bx+26,by+20], fill=WOOD_D[1], outline=LINE, width=5)
+    d.ellipse([cx-34,cy-34,cx+34,cy+34], fill=WOOD_D[0], outline=LINE, width=6)
+    # oluk
+    d.polygon([(560,250),(900,420),(900,470),(560,300)], fill=WOOD[1], outline=LINE, width=7)
+    d.polygon([(580,268),(890,425),(890,445),(580,288)], fill=WATER[0])
+    d.line([(880,470),(880,700)], fill=WATER[1], width=24)
+    arc_arrow(d, [cx-r-60,cy-r-60,cx+r+60,cy+r+60], 200, 300, GOLD, 18)
+    return c.img
+
+def icon_oto_toprak():
+    c = Canvas(120, 512, 640)
+    c.ellipse_shadow(512, 780, 320, 90)
+    d=c.d
+    # A çerçeve
+    d.line([(260,780),(420,200)], fill=LINE, width=34); d.line([(260,780),(420,200)], fill=WOOD_D[1], width=20)
+    d.line([(580,780),(420,200)], fill=LINE, width=34); d.line([(580,780),(420,200)], fill=WOOD_D[1], width=20)
+    d.ellipse([360,170,480,290], fill=WOOD[0], outline=LINE, width=7)
+    d.line([(420,230),(420,450)], fill=(220,200,160), width=8)
+    bucket(d, 420, 500, 56, SOILC[0])
+    # kızak
+    d.polygon([(520,420),(900,640),(900,700),(520,480)], fill=WOOD[1], outline=LINE, width=7)
+    for _ in range(30):
+        t=random.random(); x=530+t*360; y=440+t*220
+        d.ellipse([x-8,y-6,x+8,y+6], fill=SOILC[2])
+    gear(d, 790, 230, 70)
+    return c.img
+
+def icon_oto_karistirici():
+    c = Canvas(130, 512, 640)
+    d = trough_scene(c)
+    P=c.P
+    a=P(0,0,0.56); b=P(0,0,2.6)
+    d.line([a,b], fill=LINE, width=30); d.line([a,b], fill=WOOD_D[0], width=18)
+    for (x,y) in ((-1.2,0.2),(1.2,-0.2)):
+        e=P(x,y,2.2); f=P(x,y,0.8)
+        d.line([P(0,0,2.3),e], fill=LINE, width=26); d.line([P(0,0,2.3),e], fill=WOOD[0], width=14)
+        d.line([e,f], fill=LINE, width=20); d.line([e,f], fill=WOOD[1], width=10)
+    arc_arrow(d, [200,120,820,420], 200, 330, GOLD, 18)
+    return c.img
+
+def icon_silindir_hat():
+    c = Canvas(100, 520, 560)
+    P=c.P
+    c.shadow(-2.6,-0.6,5.2,1.2)
+    c.box(-2.6,-0.55,0.0,5.2,0.12,0.7,WOOD_D,key=-6)
+    c.box(-2.6,0.45,0.0,5.2,0.12,0.7,WOOD_D,key=6)
+    c.flush()
+    d=c.d
+    for i in range(11):
+        x=-2.4+i*0.48
+        a=P(x,-0.5,0.72); b=P(x,0.5,0.72)
+        d.line([a,b], fill=LINE, width=40)
+        d.line([a,b], fill=WOOD[0], width=28)
+        d.line([a,b], fill=WOOD[2], width=6)
+    for i in range(3):
+        c.brick(-1.9+i*1.5, -0.3, 0.84, True, BR_DRY, key=20+i, L=0.9, W=0.6, H=0.38)
+    c.flush()
+    speed_lines(c.d, [(140,640,300,720),(180,580,330,655)], GOLD, 16)
+    return c.img
+
+def icon_yuk_arabasi():
+    c = Canvas(110, 512, 600)
+    c.shadow(-1.9,-1.0,3.8,2.0)
+    P=c.P
+    def wheels(front):
+        def fn():
+            d=c.d
+            for (x,y) in ((1.4,-0.95),(-1.3,-0.95)) if not front else ((1.4,0.95),(-1.3,0.95)):
+                cx,cy=P(x,y,0.48)
+                d.ellipse([cx-62,cy-88,cx+62,cy+88], fill=WOOD_D[1], outline=LINE, width=8)
+                d.ellipse([cx-40,cy-62,cx+40,cy+62], fill=WOOD_D[0], outline=LINE, width=5)
+                d.ellipse([cx-12,cy-14,cx+12,cy+14], fill=METAL[1], outline=LINE, width=4)
+        return fn
+    c.items.append((-3, wheels(False)))
+    c.box(-1.8,-0.9,0.5,3.6,1.8,0.6,WOOD,key=0.0)
+    for layer in range(2):
+        for i in range(4):
+            for j in range(2):
+                c.brick(-1.6+i*0.85, -0.7+j*0.7, 1.1+layer*0.34, True, BR_DRY, key=1+layer*10+i+j, L=0.8, W=0.62, H=0.34)
+    c.items.append((20, wheels(True)))
+    c.flush()
+    star(c.d, 830, 230, 44)
+    return c.img
+
+def icon_hizli_karistirma():
+    c = Canvas(130, 512, 640)
+    d = trough_scene(c)
+    d.line([(760,140),(520,520)], fill=LINE, width=30)
+    d.line([(760,140),(520,520)], fill=WOOD[0], width=18)
+    d.polygon([(450,500),(600,540),(580,600),(430,560)], fill=METAL[1], outline=LINE, width=7)
+    speed_lines(d, [(150,260,330,260),(130,330,300,330),(160,400,320,400)], GOLD, 16)
+    return c.img
+
+def icon_camur_tasima():
+    c = Canvas(120, 512, 640)
+    c.ellipse_shadow(512, 770, 320, 90)
+    d=c.d
+    bucket(d, 350, 560, 120, MUD_G[1])
+    bucket(d, 670, 580, 120, MUD_G[1])
+    d.text((470,160), "×2", fill=GOLD)
+    up_arrow(d, 512, 150, 220, 60)
+    return c.img
+
+def icon_otomasyon_verimi():
+    c = Canvas(120, 512, 640)
+    d=c.d
+    gear(d, 400, 480, 170, WOOD[0])
+    gear(d, 660, 330, 110, GOLD)
+    arc_arrow(d, [180,220,860,860], 120, 250, GOLD, 18)
+    speed_lines(d, [(620,620,800,620),(640,690,820,690)], GOLD, 16)
+    return c.img
+
+def icon_isci():
+    c = Canvas(120, 512, 640)
+    c.ellipse_shadow(512, 830, 220, 60)
+    d=c.d
+    # sade figür: başlık, gövde, taşıdığı kerpiç
+    d.rounded_rectangle([392,420,632,780], 60, fill=(120,82,56), outline=LINE, width=8)
+    d.rectangle([392,600,632,640], fill=(70,48,30))
+    d.ellipse([430,250,594,414], fill=(222,178,140), outline=LINE, width=8)
+    d.polygon([(410,300),(512,200),(614,300)], fill=(150,70,52), outline=LINE, width=8)
+    d.rectangle([380,470,420,700], fill=(120,82,56))
+    d.polygon([(330,520),(520,470),(560,520),(370,570)], fill=BR_DRY[0], outline=LINE, width=7)
+    d.polygon([(370,570),(560,520),(560,560),(370,610)], fill=BR_DRY[1], outline=LINE, width=7)
+    for x in (440, 584):
+        d.rectangle([x-24,780,x+24,840], fill=(70,48,30), outline=LINE, width=6)
+    star(d, 760, 260, 46)
+    return c.img
+
 ICONS = {
     "hizli_kaliplama": icon_hizli_kaliplama, "usta_elleri": icon_usta_elleri, "coklu_kalip": icon_coklu_kalip,
     "hizli_adimlar": icon_hizli_adimlar, "guclu_kollar": icon_guclu_kollar, "usta_tasiyici": icon_usta_tasiyici,
     "hizli_kurutma": icon_hizli_kurutma, "genis_kurutma": icon_genis_kurutma, "verimli_uretim": icon_verimli_uretim,
     "usta_insaatci": icon_usta_insaatci, "usta_organizasyonu": icon_usta_organizasyonu, "usta_teknigi": icon_usta_teknigi,
+    "el_arabasi": icon_usta_tasiyici, "kuyu": icon_kuyu, "toprak": icon_toprak, "tekne": icon_tekne,
+    "kolay_toplama": icon_kolay_toplama, "oto_su": icon_oto_su, "oto_toprak": icon_oto_toprak,
+    "oto_karistirici": icon_oto_karistirici, "silindir_hat": icon_silindir_hat, "yuk_arabasi": icon_yuk_arabasi,
+    "hizli_karistirma": icon_hizli_karistirma, "camur_tasima": icon_camur_tasima,
+    "otomasyon_verimi": icon_otomasyon_verimi, "isci": icon_isci,
 }
 
 if __name__ == '__main__':
@@ -485,7 +742,7 @@ if __name__ == '__main__':
         im = im.resize((OUT, OUT), Image.LANCZOS)
         im.save(os.path.join(out, k + ".png"))
         tiles.append(im)
-    sheet = Image.new('RGBA', (OUT*6, OUT*2), (30,22,16,255))
+    sheet = Image.new('RGBA', (OUT*7, OUT*4), (30,22,16,255))
     for i, t in enumerate(tiles):
-        sheet.alpha_composite(t, ((i%6)*OUT, (i//6)*OUT))
+        sheet.alpha_composite(t, ((i%7)*OUT, (i//7)*OUT))
     sheet.convert('RGB').save(os.path.join(out, "_sheet.jpg"), quality=90)

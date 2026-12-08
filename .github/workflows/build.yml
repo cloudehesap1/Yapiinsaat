@@ -20,7 +20,7 @@ jobs:
   test:
     name: Otomatik oyun testi
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -50,7 +50,7 @@ jobs:
         run: |
           set +e
           export LIBGL_ALWAYS_SOFTWARE=1
-          timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x720 -- --autotest > test.log 2>&1
+          timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x720 -- --autotest > test.log 2>&1
           echo "exit=$?" | tee -a test.log
           if ! grep -q "AUTOTEST " test.log; then
             echo "Çizimli test tamamlanmadı, headless tekrar deneniyor" | tee -a test.log

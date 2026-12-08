@@ -11,7 +11,7 @@ signal brick_rewarded(pos: Vector3)
 
 const SAVE_PATH := "user://brickforge_save.json"
 const SETTINGS_PATH := "user://settings.cfg"
-const SAVE_VERSION := 6
+const SAVE_VERSION := 7
 
 var world: Node = null
 var money := 0
@@ -22,43 +22,81 @@ var skills := {}
 var stats := {"bricks_made": 0, "bricks_placed": 0, "play_time": 0}
 var rewarded := {}            # "proje" -> PackedByteArray (her tuğla için 1 bit)
 var tutorial_step := 0        # 0..6 aktif görev, 7 = tamamlandı
+var has_bucket := false       # usta kovasını aldı mı (eğitimin ilk adımı)
+var workers: Array = []       # [{name, model, task, spd, cap}] — satın alınan işçiler
 var loaded_from_save := false
 var migrated_from := 0        # eski kayıt sürümü (ödül göçü için)
 var autotest := false
 var launch_mode := ""         # "" = ana menü, "new" = yeni oyun + sinematik, "continue"
 var settings := {"volume": 0.8, "shadows": true, "cam_sens": 1.0}
 
-const TUTORIAL_DONE := 8
+const TUTORIAL_DONE := 7
 const PRICE_MULT := [1.0, 1.75, 2.75, 4.0, 5.5, 7.5]
 
-# Yetenekler: her biri oyunda gerçek bir değeri değiştirir (aşağıdaki türetilmiş değerler)
+## Satın alınabilir her şey (ekipman, otomasyon, taşıma, yetenek). Her öğe oyunda gerçek
+## bir değeri değiştirir (aşağıdaki türetilmiş değerler) ve çoğu dünyada görünür değişir.
+## req: [öğe, seviye] — kilitli öğeler de listede görünür.
 const SKILLS := [
-	{"id": "hizli_kaliplama", "cat": "USTALIK", "name": "Hızlı Kalıplama", "base": 20, "max": 5,
-		"desc": "Çamuru kalıba dökme ve bastırma işlemi hızlanır."},
-	{"id": "usta_elleri", "cat": "USTALIK", "name": "Usta Elleri", "base": 30, "max": 5,
-		"desc": "Alma, bırakma, kalıp kaldırma ve teslim hareketleri hızlanır."},
-	{"id": "coklu_kalip", "cat": "USTALIK", "name": "Çoklu Kalıp", "base": 75, "max": 3,
-		"desc": "Her kalıp bir dolumda daha fazla tuğla üretir (gözler artar)."},
-	{"id": "hizli_adimlar", "cat": "TAŞIMA", "name": "Hızlı Adımlar", "base": 25, "max": 5,
-		"desc": "Ustanın yürüme ve koşma hızı artar."},
-	{"id": "guclu_kollar", "cat": "TAŞIMA", "name": "Güçlü Kollar", "base": 35, "max": 4,
-		"desc": "Elde tek seferde taşınan tuğla sayısı artar."},
-	{"id": "usta_tasiyici", "cat": "TAŞIMA", "name": "Usta Taşıyıcı", "base": 60, "max": 4,
-		"desc": "El arabasını açar; sonraki seviyeler arabanın kapasitesini artırır."},
-	{"id": "hizli_kurutma", "cat": "ÜRETİM", "name": "Hızlı Kurutma", "base": 40, "max": 5,
-		"desc": "Tuğlaların güneşte kuruma süresi kısalır."},
-	{"id": "genis_kurutma", "cat": "ÜRETİM", "name": "Geniş Kurutma Alanı", "base": 80, "max": 4,
-		"desc": "Kurutma alanına yeni hasır sıraları eklenir."},
-	{"id": "verimli_uretim", "cat": "ÜRETİM", "name": "Verimli Üretim", "base": 100, "max": 3,
+	# --- ÜRETİM EKİPMANLARI
+	{"id": "kuyu", "cat": "ÜRETİM", "name": "Kuyu Çıkrığı", "base": 20, "max": 3,
+		"desc": "Kuyuya çıkrık ve büyük kova: bir seferde daha çok su, daha hızlı çekiş."},
+	{"id": "toprak", "cat": "ÜRETİM", "name": "Toprak Düzeneği", "base": 20, "max": 3,
+		"desc": "Kürek rafı ve elek: bir seferde daha çok toprak, daha hızlı kazı."},
+	{"id": "tekne", "cat": "ÜRETİM", "name": "Karıştırma Teknesi", "base": 30, "max": 3,
+		"desc": "Daha büyük ve derin tekne: daha çok çamur hazırlanır."},
+	{"id": "coklu_kalip", "cat": "ÜRETİM", "name": "Büyük Kalıplar", "base": 45, "max": 3,
+		"desc": "Her kalıp bir dolumda daha çok kerpiç üretir."},
+	{"id": "verimli_uretim", "cat": "ÜRETİM", "name": "Yeni Kalıp Tezgâhı", "base": 70, "max": 3,
 		"desc": "Üretim alanına yeni ahşap kalıp tezgâhı kurulur."},
-	{"id": "usta_insaatci", "cat": "İNŞAAT", "name": "Usta İnşaatçı", "base": 50, "max": 5,
-		"desc": "Teslim edilen tuğlalar yapıya daha hızlı yerleşir."},
-	{"id": "usta_organizasyonu", "cat": "İNŞAAT", "name": "Usta Organizasyonu", "base": 100, "max": 3,
-		"desc": "Kuruyan tuğlaları toplayıp banttan inşaata taşıyan sistemi kurar ve hızlandırır."},
-	{"id": "usta_teknigi", "cat": "İNŞAAT", "name": "Usta Tekniği", "base": 150, "max": 4,
+	{"id": "genis_kurutma", "cat": "ÜRETİM", "name": "Geniş Kurutma Alanı", "base": 40, "max": 4,
+		"desc": "Kurutma alanına yeni hasır sıraları eklenir."},
+	{"id": "kolay_toplama", "cat": "ÜRETİM", "name": "Kurutma Sepetleri", "base": 35, "max": 2,
+		"desc": "Kuruyan kerpiçler sepetlerle daha hızlı toplanır."},
+	# --- OTOMASYON
+	{"id": "oto_su", "cat": "OTOMASYON", "name": "Su Dolabı", "base": 90, "max": 3, "req": ["kuyu", 1],
+		"desc": "Kuyudan tekneye dönen ahşap dolap ve oluk: su kendiliğinden gelir."},
+	{"id": "oto_toprak", "cat": "OTOMASYON", "name": "Toprak Kızağı", "base": 90, "max": 3, "req": ["toprak", 1],
+		"desc": "Toprak yığınından tekneye çıkrıklı kızak: toprak kendiliğinden gelir."},
+	{"id": "oto_karistirici", "cat": "OTOMASYON", "name": "Karıştırma Değirmeni", "base": 130, "max": 3, "req": ["tekne", 1],
+		"desc": "Teknedeki dönen kollu değirmen samanı ekler ve çamuru kendisi karıştırır."},
+	{"id": "silindir_hat", "cat": "OTOMASYON", "name": "Kütük Silindirli Hat", "base": 150, "max": 4,
+		"desc": "Dönen ahşap kütükler kerpiçleri evin yığınına taşır. Seviyeler: hız, kapasite, toplayıcı kol ve uzun hat."},
+	# --- TAŞIMA
+	{"id": "el_arabasi", "cat": "TAŞIMA", "name": "El Arabası", "base": 40, "max": 5,
+		"desc": "Ahşap el arabası. Her seviyede kasa büyür, daha çok kerpiç taşınır."},
+	{"id": "yuk_arabasi", "cat": "TAŞIMA", "name": "Dört Tekerli Yük Arabası", "base": 200, "max": 2, "req": ["el_arabasi", 5],
+		"desc": "Büyük, dayanıklı yük arabası: çok daha fazla kerpiç, daha hızlı yol."},
+	# --- YETENEKLER
+	{"id": "hizli_adimlar", "cat": "YETENEKLER", "name": "Hızlı Adımlar", "base": 25, "max": 5,
+		"desc": "Ustanın yürüme ve koşma hızı artar."},
+	{"id": "hizli_karistirma", "cat": "YETENEKLER", "name": "Güçlü Karıştırma", "base": 25, "max": 4,
+		"desc": "Çamur daha hızlı karıştırılır."},
+	{"id": "hizli_kaliplama", "cat": "YETENEKLER", "name": "Hızlı Kalıplama", "base": 20, "max": 5,
+		"desc": "Çamuru kalıba dökme ve bastırma hızlanır."},
+	{"id": "camur_tasima", "cat": "YETENEKLER", "name": "Çift Kova", "base": 40, "max": 2,
+		"desc": "Bir seferde daha çok çamur taşınır; tek seferde birden çok kalıp dolar."},
+	{"id": "guclu_kollar", "cat": "YETENEKLER", "name": "Güçlü Kollar", "base": 35, "max": 5,
+		"desc": "Elde tek seferde daha çok kerpiç taşınır."},
+	{"id": "usta_elleri", "cat": "YETENEKLER", "name": "Çevik Eller", "base": 30, "max": 5,
+		"desc": "Kerpiç alma, toplama, bırakma ve kalıp kaldırma hızlanır."},
+	{"id": "hizli_kurutma", "cat": "YETENEKLER", "name": "Üretim Verimliliği", "base": 40, "max": 5,
+		"desc": "Kerpiçler güneşte daha çabuk kurur."},
+	{"id": "otomasyon_verimi", "cat": "YETENEKLER", "name": "Otomasyon Verimliliği", "base": 60, "max": 4,
+		"desc": "Bütün makineler ve silindirli hat daha hızlı çalışır."},
+	{"id": "usta_insaatci", "cat": "YETENEKLER", "name": "Usta İnşaatçı", "base": 50, "max": 5,
+		"desc": "Teslim edilen kerpiçler duvara daha hızlı yerleşir."},
+	{"id": "usta_teknigi", "cat": "YETENEKLER", "name": "Usta Tekniği", "base": 150, "max": 4,
 		"desc": "Ev tamamlama bonusu ve kazanılan tecrübe artar."},
 ]
-const CATEGORIES := ["USTALIK", "TAŞIMA", "ÜRETİM", "İNŞAAT"]
+const CATEGORIES := ["ÜRETİM", "OTOMASYON", "TAŞIMA", "İŞÇİLER", "YETENEKLER"]
+const CART_CAPS := [0, 15, 20, 25, 30, 40]
+const BIG_CART_CAPS := [0, 60, 80]
+
+## İşçiler: tutma fiyatı (sıraya göre) ve geliştirme
+const MAX_WORKERS := 5
+const WORKER_COSTS := [100, 160, 240, 340, 460]
+const WORKER_UP_MAX := 3
+const WORKER_NAMES := ["Hasan", "Osman", "Yusuf", "Mehmed", "Ahmed"]
 
 
 func _ready() -> void:
@@ -93,6 +131,17 @@ func skill(id: String) -> int:
 	return int(skills.get(id, 0))
 
 
+## Kilitliyse nedeni ("" = açık)
+func skill_locked(id: String) -> String:
+	var d := skill_def(id)
+	if d.has("req"):
+		var r: Array = d["req"]
+		if skill(str(r[0])) < int(r[1]):
+			var rd := skill_def(str(r[0]))
+			return "Gerekli: %s %d" % [str(rd.get("name", r[0])), int(r[1])]
+	return ""
+
+
 func skill_cost(id: String) -> int:
 	var d := skill_def(id)
 	var lv := skill(id)
@@ -104,7 +153,7 @@ func skill_cost(id: String) -> int:
 
 func can_buy_skill(id: String) -> bool:
 	var c := skill_cost(id)
-	return c >= 0 and money >= c
+	return c >= 0 and money >= c and skill_locked(id) == ""
 
 
 func buy_skill(id: String) -> bool:
@@ -113,27 +162,46 @@ func buy_skill(id: String) -> bool:
 	add_money(-skill_cost(id))
 	skills[id] = skill(id) + 1
 	upgrades_changed.emit()
-	Sfx.play("coin")
+	Sfx.play("buy")
 	save_game()
 	return true
 
 
-## Kart üzerinde gösterilen etki: [şu an, sonraki]
+## Kart üzerinde gösterilen etki (verilen seviyede)
 func skill_effect(id: String, lv: int) -> String:
 	match id:
-		"hizli_kaliplama": return "Kalıplama hızı %%%d" % int(100 * (1.0 + 0.15 * lv))
-		"usta_elleri": return "İş hızı %%%d" % int(100 * (1.0 + 0.12 * lv))
-		"coklu_kalip": return "%d tuğla / kalıp" % (3 + lv)
-		"hizli_adimlar": return "Hareket hızı %%%d" % int(100 * (1.0 + 0.07 * lv))
-		"guclu_kollar": return "Elde %d tuğla" % (6 + 2 * lv)
-		"usta_tasiyici": return "El arabası yok" if lv == 0 else "Araba %d tuğla" % (16 + 8 * (lv - 1))
-		"hizli_kurutma": return "Kuruma %d sn" % int(round(24.0 * (1.0 - 0.13 * lv)))
-		"genis_kurutma": return "%d kurutma yeri" % (8 * (3 + lv))
+		"kuyu": return "Kova %d su · çekiş %%%d" % [2 + lv, int(100 * (1.0 + 0.25 * lv))]
+		"toprak": return "Kova %d toprak · kazı %%%d" % [2 + lv, int(100 * (1.0 + 0.25 * lv))]
+		"tekne": return "Tekne %d ölçek çamur" % (4 + 2 * lv)
+		"coklu_kalip": return "%d kerpiç / kalıp" % (3 + lv)
 		"verimli_uretim": return "%d kalıp tezgâhı" % (1 + lv)
+		"genis_kurutma": return "%d kurutma yeri" % (8 * (3 + lv))
+		"kolay_toplama": return "Toplama hızı %%%d" % int(100 * (1.0 + 0.4 * lv))
+		"oto_su": return "Su dolabı yok" if lv == 0 else "Her %.1f sn 1 su" % _auto_iv(lv)
+		"oto_toprak": return "Kızak yok" if lv == 0 else "Her %.1f sn 1 toprak" % _auto_iv(lv)
+		"oto_karistirici": return "Değirmen yok" if lv == 0 else "Her %.1f sn 1 çamur" % _mix_iv(lv)
+		"silindir_hat": return "Hat yok" if lv == 0 else ["", "Hat kuruldu", "Hız %175", "Kapasite ×2", "Toplayıcı kol + uzun hat"][lv]
+		"el_arabasi": return "El arabası yok" if lv == 0 else "Araba %d kerpiç" % CART_CAPS[lv]
+		"yuk_arabasi": return "Yok" if lv == 0 else "Yük arabası %d kerpiç" % BIG_CART_CAPS[lv]
+		"hizli_adimlar": return "Hareket hızı %%%d" % int(100 * (1.0 + 0.07 * lv))
+		"hizli_karistirma": return "Karıştırma hızı %%%d" % int(100 * (1.0 + 0.2 * lv))
+		"hizli_kaliplama": return "Kalıplama hızı %%%d" % int(100 * (1.0 + 0.15 * lv))
+		"camur_tasima": return "%d kalıplık çamur" % (1 + lv)
+		"guclu_kollar": return "Elde %d kerpiç" % (10 + 2 * lv)
+		"usta_elleri": return "İş hızı %%%d" % int(100 * (1.0 + 0.12 * lv))
+		"hizli_kurutma": return "Kuruma %d sn" % int(round(24.0 * (1.0 - 0.13 * lv)))
+		"otomasyon_verimi": return "Makine hızı %%%d" % int(100 * (1.0 + 0.15 * lv))
 		"usta_insaatci": return "Yerleştirme hızı %%%d" % int(100 * (1.0 + 0.3 * lv))
-		"usta_organizasyonu": return "Bant yok" if lv == 0 else "Bant seviye %d" % lv
 		"usta_teknigi": return "Bonus %%%d, TP %%%d" % [int(100 * (1.0 + 0.25 * lv)), int(100 * (1.0 + 0.2 * lv))]
 	return ""
+
+
+func _auto_iv(lv: int) -> float:
+	return [0.0, 9.0, 6.0, 4.0][clampi(lv, 0, 3)] / auto_eff()
+
+
+func _mix_iv(lv: int) -> float:
+	return [0.0, 4.0, 3.0, 2.0][clampi(lv, 0, 3)] / auto_eff()
 
 
 # --- türetilmiş değerler (oyun sistemleri bunları okur)
@@ -143,14 +211,30 @@ func mold_count() -> int: return 1 + skill("verimli_uretim")
 func cavities() -> int: return 3 + skill("coklu_kalip")
 func yard_rows() -> int: return 3 + skill("genis_kurutma")
 func dry_time() -> float: return 24.0 * (1.0 - 0.13 * skill("hizli_kurutma"))
-func carry_cap() -> int: return 6 + 2 * skill("guclu_kollar")
+func carry_cap() -> int: return 10 + 2 * skill("guclu_kollar")
 func move_speed_mult() -> float: return 1.0 + 0.07 * skill("hizli_adimlar")
-func has_cart() -> bool: return skill("usta_tasiyici") > 0
-func cart_cap() -> int: return 16 + 8 * maxi(0, skill("usta_tasiyici") - 1)
+func has_cart() -> bool: return skill("el_arabasi") > 0
+func cart_tier() -> int: return 5 + skill("yuk_arabasi") if skill("yuk_arabasi") > 0 else skill("el_arabasi")
+func cart_cap() -> int:
+	if skill("yuk_arabasi") > 0:
+		return BIG_CART_CAPS[clampi(skill("yuk_arabasi"), 0, 2)]
+	return CART_CAPS[clampi(skill("el_arabasi"), 0, 5)]
+func cart_speed_mult() -> float: return 1.0 + 0.15 * skill("yuk_arabasi")
 func placement_interval() -> float: return 0.2 / (1.0 + 0.3 * skill("usta_insaatci"))
-func conveyor_level() -> int: return skill("usta_organizasyonu")
+func conveyor_level() -> int: return skill("silindir_hat")
 func bonus_mult() -> float: return 1.0 + 0.25 * skill("usta_teknigi")
 func xp_mult() -> float: return 1.0 + 0.2 * skill("usta_teknigi")
+func water_per_trip() -> int: return 2 + skill("kuyu")
+func soil_per_trip() -> int: return 2 + skill("toprak")
+func straw_per_trip() -> int: return 3 + skill("tekne")
+func trough_cap() -> int: return 4 + 2 * skill("tekne")
+func mix_speed() -> float: return 1.0 + 0.2 * skill("hizli_karistirma") + 0.1 * skill("tekne")
+func mud_carry() -> int: return 1 + skill("camur_tasima")
+func collect_speed() -> float: return 1.0 + 0.4 * skill("kolay_toplama")
+func auto_eff() -> float: return 1.0 + 0.15 * skill("otomasyon_verimi")
+func auto_water_interval() -> float: return _auto_iv(skill("oto_su"))
+func auto_soil_interval() -> float: return _auto_iv(skill("oto_toprak"))
+func auto_mix_interval() -> float: return _mix_iv(skill("oto_karistirici"))
 
 
 ## Animasyon/aksiyon hız çarpanı (yeteneklere göre)
@@ -158,9 +242,64 @@ func action_speed(anim_name: String) -> float:
 	match anim_name:
 		"pour_mud", "fill_mold":
 			return mold_fill_speed()
-		"pick_up", "pick_up_brick", "place_brick", "put_down", "remove_mold":
+		"mix_batch":
+			return mix_speed()
+		"draw_water":
+			return 1.0 + 0.25 * skill("kuyu")
+		"scoop":
+			return 1.0 + 0.25 * skill("toprak")
+		"pick_up_brick":
+			return hands_speed() * collect_speed()
+		"pick_up", "place_brick", "put_down", "remove_mold":
 			return hands_speed()
 	return 1.0
+
+
+# ------------------------------------------------------------------ işçiler
+func worker_cost(slot: int) -> int:
+	if slot >= MAX_WORKERS:
+		return -1
+	return WORKER_COSTS[slot]
+
+
+func worker_up_cost(w: Dictionary, key: String) -> int:
+	var lv := int(w.get(key, 0))
+	if lv >= WORKER_UP_MAX:
+		return -1
+	return [40, 80, 140][lv]
+
+
+func hire_worker(model_id: String) -> bool:
+	var c := worker_cost(workers.size())
+	if c < 0 or money < c:
+		return false
+	add_money(-c)
+	workers.append({"name": WORKER_NAMES[workers.size() % WORKER_NAMES.size()], "model": model_id, "task": "", "spd": 0, "cap": 0})
+	upgrades_changed.emit()
+	Sfx.play("buy")
+	save_game()
+	return true
+
+
+func upgrade_worker(i: int, key: String) -> bool:
+	if i < 0 or i >= workers.size():
+		return false
+	var w: Dictionary = workers[i]
+	var c := worker_up_cost(w, key)
+	if c < 0 or money < c:
+		return false
+	add_money(-c)
+	w[key] = int(w.get(key, 0)) + 1
+	upgrades_changed.emit()
+	Sfx.play("buy")
+	save_game()
+	return true
+
+
+func set_worker_task(i: int, task: String) -> void:
+	if i >= 0 and i < workers.size():
+		(workers[i] as Dictionary)["task"] = task
+		upgrades_changed.emit()
 
 
 # ------------------------------------------------------------------ akçe
@@ -285,6 +424,8 @@ func save_game() -> void:
 		"skills": skills, "stats": stats,
 		"rewarded": rw,
 		"tutorial_step": tutorial_step,
+		"has_bucket": has_bucket,
+		"workers": workers,
 		"world": world.call("serialize"),
 	}
 	var f := FileAccess.open(SAVE_PATH + ".tmp", FileAccess.WRITE)
@@ -322,9 +463,12 @@ func apply_save(d: Dictionary) -> Dictionary:
 		stats[k] = int(st[k])
 	if d.has("skills"):
 		var sk: Dictionary = d["skills"]
+		# v7: eski adlar yeni katalogda
+		var ren := {"usta_tasiyici": "el_arabasi", "usta_organizasyonu": "silindir_hat"}
 		for k in sk.keys():
-			if skills.has(k):
-				skills[k] = int(sk[k])
+			var nk: String = ren.get(str(k), str(k))
+			if skills.has(nk):
+				skills[nk] = clampi(int(sk[k]), 0, int(skill_def(nk)["max"]))
 	elif d.has("upgrades"):
 		_migrate_upgrades(d["upgrades"])
 	rewarded = {}
@@ -341,11 +485,19 @@ func apply_save(d: Dictionary) -> Dictionary:
 	if current_project >= 1:
 		mark_rewarded_upto(0, ConstructionBlueprint.make(0).brick_count())
 	tutorial_step = int(d.get("tutorial_step", TUTORIAL_DONE if ver < 4 else 0))
-	# v5: 4. sıraya "Kururken yeni tuğla yap" görevi eklendi → eski numaralar kayar
-	if ver == 4 and tutorial_step >= 3:
-		tutorial_step += 1
-	if ver < 4:
-		tutorial_step = TUTORIAL_DONE
+	has_bucket = bool(d.get("has_bucket", false))
+	# v7: yeni üretim döngüsü (kova → su → toprak → saman → karıştır). Eğitimi bitirmiş
+	# eski oyuncular eğitime düşmez; yarıda kalanlar yeni eğitime baştan başlar.
+	if ver < 7:
+		tutorial_step = TUTORIAL_DONE if (ver < 4 or tutorial_step >= 8) else 0
+	tutorial_step = clampi(tutorial_step, 0, TUTORIAL_DONE)
+	if tutorial_step >= TUTORIAL_DONE:
+		has_bucket = true
+	workers = []
+	for w in d.get("workers", []):
+		if w is Dictionary and workers.size() < MAX_WORKERS:
+			workers.append({"name": str(w.get("name", "İşçi")), "model": str(w.get("model", "koylu")), "task": str(w.get("task", "")),
+				"spd": clampi(int(w.get("spd", 0)), 0, WORKER_UP_MAX), "cap": clampi(int(w.get("cap", 0)), 0, WORKER_UP_MAX)})
 	migrated_from = ver if ver < 4 else 0
 	loaded_from_save = true
 	var w: Dictionary = d.get("world", {})
@@ -361,8 +513,8 @@ func _migrate_upgrades(up: Dictionary) -> void:
 	skills["genis_kurutma"] = clampi(int(up.get("yard", 0)), 0, 4)
 	skills["hizli_kurutma"] = clampi(int(up.get("dry_speed", 0)), 0, 5)
 	skills["guclu_kollar"] = clampi(int(up.get("carry", 0)), 0, 4)
-	skills["usta_tasiyici"] = clampi(int(up.get("cart", 0)), 0, 4)
-	skills["usta_organizasyonu"] = clampi(int(up.get("conveyor", 0)), 0, 3)
+	skills["el_arabasi"] = clampi(int(up.get("cart", 0)), 0, 5)
+	skills["silindir_hat"] = clampi(int(up.get("conveyor", 0)), 0, 3)
 	var refund := 0
 	var carrier_costs := [300, 450, 650, 900]
 	var maker_costs := [380, 560, 800, 1100]
@@ -384,6 +536,8 @@ func reset_state() -> void:
 	stats = {"bricks_made": 0, "bricks_placed": 0, "play_time": 0}
 	rewarded = {}
 	tutorial_step = 0
+	has_bucket = false
+	workers = []
 	loaded_from_save = false
 	migrated_from = 0
 

@@ -12,8 +12,16 @@ var bounds := BOUNDS
 var builder: WorldBuilder
 var player: PlayerController
 var ui: UIManager
-var mud_pit: MudPit
+var mud_pit: MixTrough            # karıştırma teknesi (çardağın altında)
 var stone_pile: MudPit
+var well: Well
+var soil_pile: ResourcePile
+var straw_pile: ResourcePile
+var bucket_hook: BucketHook
+var store: BrickStore
+var machines: AutoMachines
+var workers: Array = []
+var _ready_done := false
 var molds: Array = []
 var yard: DryingYard
 var cart: Wheelbarrow
@@ -64,6 +72,12 @@ func _ready() -> void:
 	automation = AutomationSystem.new()
 	automation.world = self
 	add_child(automation)
+	machines = AutoMachines.new()
+	machines.world = self
+	machines.trough = mud_pit
+	machines.well = well
+	machines.soil_pile = soil_pile
+	add_child(machines)
 	_build_confetti()
 	if not wdata.is_empty():
 		_deserialize(wdata)
@@ -72,6 +86,9 @@ func _ready() -> void:
 	ui.player = player
 	add_child(ui)
 	_apply_upgrades()
+	_sync_workers(wdata.get("workers", []))
+	_ready_done = true
+	bucket_hook.refresh()
 	Game.upgrades_changed.connect(_apply_upgrades)
 	Game.project_completed.connect(_on_project_completed)
 	Game.brick_rewarded.connect(_on_brick_rewarded)
@@ -100,14 +117,36 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ kurulum
 func _build_stations() -> void:
-	mud_pit = MudPit.new()
-	mud_pit.name = "MudPit"
+	mud_pit = MixTrough.new()
+	mud_pit.name = "MixTrough"
 	mud_pit.position = Vector3(-7.2, 0, 2.4)
 	add_child(mud_pit)
 	pergola = Pergola.new()
 	pergola.name = "Pergola"
 	pergola.position = mud_pit.position
 	add_child(pergola)
+	well = Well.new()
+	well.name = "Well"
+	well.position = Vector3(-11.5, 0, 2.0)
+	add_child(well)
+	soil_pile = ResourcePile.new()
+	soil_pile.res = ResourcePile.Res.SOIL
+	soil_pile.name = "SoilPile"
+	soil_pile.position = Vector3(-7.2, 0, 7.0)
+	add_child(soil_pile)
+	straw_pile = ResourcePile.new()
+	straw_pile.res = ResourcePile.Res.STRAW
+	straw_pile.name = "StrawPile"
+	straw_pile.position = Vector3(-10.6, 0, -0.9)
+	add_child(straw_pile)
+	bucket_hook = BucketHook.new()
+	bucket_hook.name = "BucketHook"
+	bucket_hook.position = Vector3(-12.9, 0, 3.7)
+	add_child(bucket_hook)
+	store = BrickStore.new()
+	store.name = "BrickStore"
+	store.position = Vector3(3.2, 0, -1.3)
+	add_child(store)
 	stone_pile = MudPit.new()
 	stone_pile.stone = true
 	stone_pile.name = "StonePile"
@@ -182,18 +221,26 @@ func _build_confetti() -> void:
 	add_child(_confetti)
 
 
+## Toprak çalışma alanları (çimen bu alanlarda yok) — x, z, yarıçap, güç
 func _update_zones() -> void:
-	var zones: Array = [Vector4(0.0, 2.5, 14.0, 1.0)]
+	var zones: Array = [
+		Vector4(-8.6, 2.4, 5.0, 1.0),     # tekne + kuyu
+		Vector4(-11.6, 1.6, 3.0, 1.0),
+		Vector4(-7.2, 6.6, 2.6, 0.9),     # toprak yığını
+		Vector4(-3.6, 2.8, 4.2, 1.0),     # kalıplar
+		Vector4(3.2, 2.2, 4.6, 1.0),      # kurutma
+		Vector4(4.4, -1.0, 3.2, 0.95),    # depo + hat sehpası
+		Vector4(0.6, 7.6, 2.6, 0.8),      # giriş
+	]
 	for s in sites:
 		var st := s as ConstructionSite
-		var r := maxf(st.bp.size.x, st.bp.size.z) * 0.5 + 4.0
-		zones.append(Vector4(st.position.x, st.position.z, r, 0.9))
-		var mid := (Vector3(0, 0, 2.5) + st.position) * 0.5
-		zones.append(Vector4(mid.x, mid.z, 3.5, 0.55))
+		var r := maxf(st.bp.size.x, st.bp.size.z) * 0.5 + 3.6
+		zones.append(Vector4(st.position.x, st.position.z, r, 0.95))
+		zones.append(Vector4(st.position.x, st.position.z + st.bp.size.z * 0.5 + 2.0, 2.6, 1.0))
+	if Game.conveyor_level() > 0:
+		zones.append(Vector4(6.6, -4.0, 2.2, 0.7))
 	builder.set_zones(zones)
-	_obstacles = [[mud_pit.global_position, 1.8], [Vector3(-11.5, 0, 2.0), 1.3]]
-	if stone_pile.visible:
-		_obstacles.append([stone_pile.global_position, 1.3])
+	_obstacles = [[mud_pit.global_position, 1.8], [well.global_position, 1.3]]
 	for s in sites:
 		var st2 := s as ConstructionSite
 		_obstacles.append([st2.global_position, minf(st2.bp.size.x, st2.bp.size.z) * 0.5 + 0.6])
@@ -230,6 +277,29 @@ func _apply_upgrades() -> void:
 	stone_pile.set_active(need_stone)
 	automation.refresh(Game.conveyor_level(), site)
 	_update_zones()
+	if _ready_done:
+		_sync_workers([])
+
+
+# ------------------------------------------------------------------ işçiler
+## Satın alınan işçileri dünyada karakter olarak var eder (kayıttan konumlarıyla)
+func _sync_workers(saved: Array) -> void:
+	while workers.size() < Game.workers.size():
+		var i := workers.size()
+		var w := Worker.new()
+		w.name = "Isci%d" % i
+		w.index = i
+		w.world = self
+		add_child(w)
+		var pos := Vector3(-1.5 + i * 0.9, 0, 6.8)
+		if i < saved.size() and saved[i] is Dictionary:
+			pos = Vector3(float(saved[i].get("x", pos.x)), 0, float(saved[i].get("z", pos.z)))
+		elif saved.is_empty() and playing:
+			# yeni tutulan işçi kuzeyden yürüyerek gelir
+			pos = Vector3(-1.5 + i * 0.9, 0, 11.5)
+			Game.toast.emit("%s işe başladı — Geliştirmeler › İşçiler'den görev ver" % str(Game.workers[i]["name"]))
+		w.global_position = pos
+		workers.append(w)
 
 
 # ------------------------------------------------------------------ proje akışı
@@ -321,24 +391,24 @@ func _compute_objective() -> void:
 		return
 	if player.cart != null:
 		if player.cart.load_count <= 0:
-			t = "El arabasını kurutma alanına götür ve kuru tuğla yükle"
+			t = "El arabasını kurutma alanına götür ve kuru kerpiç yükle"
 			target = yard.global_position
 		else:
 			t = "Arabayı evin önündeki teslim alanına götür ve boşalt"
 			target = site.delivery.global_position
-	elif site.waiting_mat == 1 and site.stock[1] <= 0 and site.remaining_need(1) > 0 and inv.kind != BrickInventory.Kind.STONE:
-		t = "Bu sıra taş istiyor: Taş Ocağı'ndan taş al, teslim et"
-		target = stone_pile.global_position
 	else:
 		match inv.kind:
 			BrickInventory.Kind.MUD:
-				t = "Çamuru bir ahşap kalıba dök"
+				t = "Çamuru boş bir kalıba dök"
 				target = _first_mold(MoldStation.S.EMPTY)
+			BrickInventory.Kind.SOIL, BrickInventory.Kind.WATER, BrickInventory.Kind.STRAW:
+				t = "%s karıştırma teknesine ekle" % BrickInventory.kind_name(inv.kind).capitalize()
+				target = mud_pit.global_position
 			BrickInventory.Kind.WET:
-				t = "Yaş tuğlaları kurutma alanına diz"
+				t = "Yaş kerpiçleri kurutma alanına diz"
 				target = yard.global_position
 			BrickInventory.Kind.DRY:
-				t = "Kuru tuğlaları evin önündeki teslim alanına götür"
+				t = "Kuru kerpiçleri evin önündeki teslim alanına götür"
 				target = site.delivery.global_position
 			BrickInventory.Kind.STONE:
 				t = "Taşları teslim alanına götür"
@@ -347,28 +417,42 @@ func _compute_objective() -> void:
 				var pm := _first_mold(MoldStation.S.POURED)
 				var fm := _first_mold(MoldStation.S.FILLED)
 				var dm := _first_mold(MoldStation.S.DEMOLDED)
-				if pm != Vector3.INF:
+				if not Game.has_bucket:
+					t = "Kuyunun yanındaki kovayı al"
+					target = bucket_hook.global_position
+				elif pm != Vector3.INF:
 					t = "Kalıbı doldur: çamuru bastırıp düzle"
 					target = pm
 				elif fm != Vector3.INF:
-					t = "Kalıbı kaldır, yaş tuğlalar ortaya çıksın"
+					t = "Kalıbı kaldır, yaş kerpiçler ortaya çıksın"
 					target = fm
 				elif dm != Vector3.INF:
-					t = "Yaş tuğlaları kalıptan al"
+					t = "Yaş kerpiçleri kalıptan al"
 					target = dm
 				elif yard.dry_count() > 0 and site.remaining_need(0) > 0:
-					t = "Kuruyan tuğlaları topla"
+					t = "Kuruyan kerpiçleri topla"
 					target = yard.global_position
-				elif site.remaining_need(0) <= 0 and site.remaining_need(1) <= 0:
-					t = "Malzeme tamam — tuğlalar duvarlara diziliyor"
+				elif store.count > 0 and site.remaining_need(0) > 0:
+					t = "Depodaki kerpiçleri inşaata taşı"
+					target = store.global_position
+				elif site.remaining_need(0) <= 0:
+					t = "Kerpiç tamam — duvarlara diziliyor"
 					target = site.global_position
-				else:
-					t = "Çamur haznesinden çamur al"
+				elif mud_pit.mud > 0 and _first_mold(MoldStation.S.EMPTY) != Vector3.INF:
+					t = "Tekneden kovayla çamur al"
 					target = mud_pit.global_position
-					var n := yard.next_dry_in()
-					if n < INF and yard.free_slots() <= 0:
-						t = "Kurutma alanı dolu — tuğlaların kurumasını bekle (%d sn)" % int(ceil(n))
-						target = yard.global_position
+				elif mud_pit.can_mix():
+					t = "Teknedeki çamuru karıştır"
+					target = mud_pit.global_position
+				elif mud_pit.soil <= 0 or (mud_pit.soil <= mud_pit.water and mud_pit.soil <= mud_pit.straw):
+					t = "Toprak yığınından kovayla toprak al"
+					target = soil_pile.global_position
+				elif mud_pit.water <= 0 or mud_pit.water <= mud_pit.straw:
+					t = "Kuyudan su çek"
+					target = well.global_position
+				else:
+					t = "Saman al ve tekneye ekle"
+					target = straw_pile.global_position
 	_objective = t
 	objective_target = target
 
@@ -626,11 +710,26 @@ func serialize() -> Dictionary:
 		"cart": cart.serialize(),
 		"site": site.serialize() if site != null else {},
 		"piles": piles,
+		"trough": mud_pit.serialize(),
+		"store": store.serialize(),
+		"line": automation.serialize(),
+		"workers": _workers_pos(),
 	}
+
+
+func _workers_pos() -> Array:
+	var out: Array = []
+	for w in workers:
+		var wk := w as Worker
+		out.append({"x": wk.global_position.x, "z": wk.global_position.z})
+	return out
 
 
 func _deserialize(d: Dictionary) -> void:
 	var elapsed := float(d.get("_elapsed", 0.0))
+	mud_pit.deserialize(d.get("trough", {}))
+	store.deserialize(d.get("store", {}))
+	automation.call_deferred("deserialize", d.get("line", {}))
 	var ms: Array = d.get("molds", [])
 	for i in range(mini(ms.size(), molds.size())):
 		(molds[i] as MoldStation).deserialize(ms[i])

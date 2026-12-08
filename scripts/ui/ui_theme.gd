@@ -14,8 +14,61 @@ const TEXT_DIM := Color(0.78, 0.72, 0.62)
 const ACCENT := Color(0.72, 0.42, 0.22)
 const OK := Color(0.62, 0.82, 0.52)
 
+const INK := Color(0.25, 0.16, 0.08)
+const INK_DIM := Color(0.43, 0.31, 0.19)
+const INK_OK := Color(0.2, 0.4, 0.15)
+
 static var _theme: Theme
 static var _fonts := {}
+static var _parch_tex: Texture2D
+
+
+## Parşömen dokusu (kodla üretilir): lekeli, kenarları kararmış, köşeleri yuvarlak
+static func parchment_texture() -> Texture2D:
+	if _parch_tex != null:
+		return _parch_tex
+	var w := 192
+	var h := 288
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var n := FastNoiseLite.new()
+	n.seed = 17
+	n.frequency = 0.025
+	n.fractal_octaves = 4
+	var n2 := FastNoiseLite.new()
+	n2.seed = 5
+	n2.frequency = 0.2
+	var r := 14.0
+	for y in range(h):
+		for x in range(w):
+			var cx := clampf(float(x), r, float(w - 1) - r)
+			var cy := clampf(float(y), r, float(h - 1) - r)
+			var cd := Vector2(x - cx, y - cy).length()
+			if cd > r:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+				continue
+			var edge := clampf(minf(minf(float(x), float(w - 1 - x)), minf(float(y), float(h - 1 - y))) / 26.0, 0.0, 1.0)
+			var v := 0.5 + 0.5 * n.get_noise_2d(x, y)
+			var f := 0.5 + 0.5 * n2.get_noise_2d(x, y)
+			var c := Color(0.95, 0.89, 0.74).lerp(Color(0.83, 0.72, 0.52), v * 0.75)
+			c = c.darkened((1.0 - edge) * 0.32 + f * 0.05)
+			c.a = clampf(r - cd + 0.5, 0.0, 1.0)
+			img.set_pixel(x, y, c)
+	_parch_tex = ImageTexture.create_from_image(img)
+	return _parch_tex
+
+
+static func parchment_box(pad := 14) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = parchment_texture()
+	sb.texture_margin_left = 30
+	sb.texture_margin_right = 30
+	sb.texture_margin_top = 30
+	sb.texture_margin_bottom = 30
+	sb.content_margin_left = pad
+	sb.content_margin_right = pad
+	sb.content_margin_top = pad
+	sb.content_margin_bottom = pad
+	return sb
 
 
 static func font(kind: String) -> Font:

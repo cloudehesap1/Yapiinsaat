@@ -413,6 +413,48 @@ func _clip_keys(name: String) -> Array:
 			side["Spine"] = R(10, 22, 0)
 			side["Spine1"] = R(4, 12, 0)
 			return [[0.0, idle], [0.28, grab], [0.55, lift], [0.78, side], [1.05, idle]]
+		"draw_water":
+			# Kuyudan ip çekme: kollar yukarı-ileri uzanır, ip göğse doğru çekilir (4 çekiş),
+			# sonra dolu kova kuyunun ağzından alınır
+			var reach := idle.duplicate()
+			arms(reach, R(-98, 0, -52), R(0, -22, 0), R(0, 0, 8), 1.0)
+			reach["Spine"] = R(6.0)
+			reach["Spine1"] = R(4.0)
+			reach["Head"] = R(-10.0)
+			var pull := idle.duplicate()
+			arms(pull, R(-38, 0, -68), R(0, -98, 0), R(0, 0, 8), 1.0)
+			pull["Spine"] = R(14.0)
+			pull["Spine1"] = R(6.0)
+			leg(pull, "Left", -14.0, 22.0, 0.0, 4.0)
+			leg(pull, "Right", -10.0, 18.0, 0.0, 4.0)
+			var grab := pose_crouch(0.45, 0.85, 0.95)
+			var keys := [[0.0, idle]]
+			var tt := 0.22
+			for i in range(4):
+				keys.append([tt, reach])
+				keys.append([tt + 0.3, pull])
+				tt += 0.58
+			keys.append([tt + 0.1, grab])
+			keys.append([tt + 0.45, carry])
+			return keys
+		"scoop":
+			# Kovayla yığından toprak alma: eğil, kovayı daldır, iki kez doldur, kalk
+			var down := pose_crouch(0.9, 1.0, 0.95)
+			var dig := pose_crouch(1.0, 0.75, 0.95)
+			dig["Spine"] = R(44.0)
+			var rise := pose_crouch(0.45, 0.4, 0.95)
+			pose_carry_arms(rise, -8.0)
+			return [[0.0, idle], [0.3, down], [0.5, dig], [0.7, down], [0.9, dig], [1.15, rise], [1.4, carry]]
+		"mix_batch":
+			# Çapayla karıştırma: üç tam çekiş (döngüdeki pozun tek seferlik hali)
+			var keys2 := [[0.0, idle], [0.3, pose_mix(0.0)]]
+			var per := 1.0
+			var t2 := 0.0
+			while t2 < 3.0 - 0.001:
+				t2 += 0.125
+				keys2.append([0.3 + t2 * per, pose_mix(t2)])
+			keys2.append([0.3 + 3.0 * per + 0.4, idle])
+			return keys2
 		"celebrate":
 			var up := idle.duplicate()
 			arms(up, R(-10, 0, 72), R(0, -18, 0), R(0, 0, 0), 0.9)
@@ -431,10 +473,10 @@ func _clip_keys(name: String) -> Array:
 
 
 const ONE_SHOTS := ["start_walk", "stop_walk", "pick_up", "pick_up_brick", "place_brick", "put_down",
-	"pour_mud", "fill_mold", "remove_mold", "celebrate"]
+	"pour_mud", "fill_mold", "remove_mold", "celebrate", "draw_water", "scoop", "mix_batch"]
 # Ayakların sabit kalması gereken (kalça yatayda dengelenir) klipler
 const PLANTED := ["pick_up", "pick_up_brick", "place_brick", "put_down", "pour_mud", "fill_mold",
-	"remove_mold", "celebrate", "stop_walk"]
+	"remove_mold", "celebrate", "stop_walk", "draw_water", "scoop", "mix_batch"]
 
 # ad -> [süre, örnek sayısı, tür]
 const LOOPS := {

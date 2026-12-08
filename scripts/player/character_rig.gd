@@ -8,7 +8,11 @@ const MODEL_PATH := "res://assets/character/peasant.fbx"
 const TARGET_HEIGHT := 1.78
 
 static var _shared_lib: AnimLibrary = null
+static var _libs := {}            # model yolu -> AnimLibrary (her iskelet kendi dinlenme pozuyla)
 static var _shared_mat: StandardMaterial3D = null
+
+## Hangi Mixamo modeli (işçiler için farklı modeller eklenebilir)
+var model_path := MODEL_PATH
 
 var model: Node3D
 var skeleton: Skeleton3D
@@ -26,7 +30,7 @@ var _head := -1
 
 
 func _ready() -> void:
-	var packed: PackedScene = load(MODEL_PATH)
+	var packed: PackedScene = load(model_path) if ResourceLoader.exists(model_path) else load(MODEL_PATH)
 	if packed == null:
 		push_error("CharacterRig: model yüklenemedi")
 		return
@@ -49,13 +53,15 @@ func _ready() -> void:
 	anim_player.name = "AnimPlayer"
 	model.add_child(anim_player)
 	anim_player.root_node = NodePath("..")
-	if _shared_lib == null:
+	if not _libs.has(model_path):
 		var l := AnimLibrary.new()
 		if not l.setup(skeleton, model, model):
 			push_error("CharacterRig: animasyon kütüphanesi kurulamadı")
 			return
-		_shared_lib = l
-	lib = _shared_lib
+		_libs[model_path] = l
+		if _shared_lib == null:
+			_shared_lib = l
+	lib = _libs[model_path]
 	anim_player.add_animation_library("", lib.library)
 	anim_player.playback_default_blend_time = 0.2
 	_hand_l = lib.idx.get("LeftHand", -1)
@@ -134,6 +140,11 @@ func _xform_to(root: Node3D, n: Node3D) -> Transform3D:
 
 
 func _apply_material() -> void:
+	if model_path != MODEL_PATH:
+		# başka Mixamo modelleri kendi malzemeleriyle gelir; yalnızca gölge açılır
+		for m in meshes:
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		return
 	if _shared_mat == null:
 		var m := StandardMaterial3D.new()
 		m.albedo_texture = load("res://assets/character/peasant_diffuse.png")

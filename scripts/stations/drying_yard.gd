@@ -168,7 +168,7 @@ func work_point(from: Vector3) -> Vector3:
 func get_action(a: Actor) -> Dictionary:
 	if a.cart != null:
 		if a.cart.space() <= 0:
-			return {"id": "load_cart", "label": "Arabaya Yükle", "enabled": false, "reason": "Araba dolu — şantiyeye götür"}
+			return {"id": "load_cart", "label": "Arabaya Yükle", "enabled": false, "reason": "Araba dolu — inşaata götür"}
 		if dry_count() > 0:
 			return {"id": "load_cart", "label": "Arabaya Yükle (%d)" % mini(dry_count(), a.cart.space()), "enabled": true}
 		return {"id": "load_cart", "label": "Arabaya Yükle", "enabled": false, "reason": _wait_reason()}

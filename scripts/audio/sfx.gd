@@ -31,6 +31,15 @@ func _ready() -> void:
 	streams["cart"] = _make(0.6, _cart, true)
 	streams["tick"] = _make(0.12, _tick)
 	streams["task"] = _make(0.9, _task)
+	streams["bucket"] = _make(0.35, _bucket)
+	streams["water_draw"] = _make(1.9, _water_draw)
+	streams["soil"] = _make(0.4, _soil)
+	streams["straw"] = _make(0.45, _straw)
+	streams["mix_done"] = _make(0.5, _mix_done)
+	streams["roller"] = _make(2.0, _roller, true)
+	streams["creak"] = _make(2.4, _creak, true)
+	streams["buy"] = _make(0.55, _buy)
+	streams["birds"] = _make(7.0, _birds, true)
 	for i in range(10):
 		var p := AudioStreamPlayer3D.new()
 		p.unit_size = 6.0
@@ -43,10 +52,18 @@ func _ready() -> void:
 		pool2d.append(p2)
 	ambient = AudioStreamPlayer.new()
 	ambient.stream = streams["wind"]
-	ambient.volume_db = -20.0
+	ambient.volume_db = -22.0
 	add_child(ambient)
+	ambient2 = AudioStreamPlayer.new()
+	ambient2.stream = streams["birds"]
+	ambient2.volume_db = -24.0
+	add_child(ambient2)
 	if not muted:
 		ambient.play()
+		ambient2.play()
+
+
+var ambient2: AudioStreamPlayer
 
 
 func play(id: String, pos = null, vol := 0.0, pitch_var := 0.08) -> void:
@@ -209,3 +226,69 @@ func _task(t: float, d: float) -> float:
 func _cart(t: float, d: float) -> float:
 	var squeak := sin(TAU * (700.0 + 80.0 * sin(TAU * 1.67 * t)) * t) * 0.05 * (0.5 + 0.5 * sin(TAU * 1.67 * t))
 	return _lowpass(_noise(), 0.1) * 0.35 + squeak
+
+
+# ---- Orta Çağ üretim sesleri
+func _bucket(t: float, d: float) -> float:
+	# ahşap kova + demir sap tıkırtısı
+	var env := exp(-t * 16.0)
+	return (sin(TAU * 210.0 * t) * 0.5 + sin(TAU * 1340.0 * t) * 0.12 * exp(-t * 30.0) + _lowpass(_noise(), 0.3) * 0.4) * env
+
+
+func _water_draw(t: float, d: float) -> float:
+	# ipin gıcırtısı + kovadan dökülen su
+	var creak := sin(TAU * (380.0 + 60.0 * sin(TAU * 2.2 * t)) * t) * 0.07 * (0.5 + 0.5 * sin(TAU * 2.2 * t))
+	var drip := _lowpass2(_noise(), 0.12) * 0.5 * smoothstep(1.2, 1.6, t) * minf(1.0, (d - t) * 4.0)
+	return creak * minf(1.0, t * 6.0) + drip
+
+
+func _soil(t: float, d: float) -> float:
+	var env := minf(1.0, t * 30.0) * exp(-t * 7.0)
+	return _lowpass(_noise(), 0.22) * env * 1.3
+
+
+func _straw(t: float, d: float) -> float:
+	var env := minf(1.0, t * 20.0) * exp(-t * 6.0)
+	var crackle := _noise() * (1.0 if fmod(t * 70.0, 1.0) < 0.3 else 0.25)
+	return crackle * env * 0.35
+
+
+func _mix_done(t: float, d: float) -> float:
+	var env := exp(-t * 6.0) * minf(1.0, t * 40.0)
+	return (_lowpass(_noise(), 0.07) * 1.6 + sin(TAU * 120.0 * t) * 0.2) * env
+
+
+func _roller(t: float, d: float) -> float:
+	# dönen kütüklerin hafif uğultusu ve tık tık geçişleri
+	var rumble := _lowpass(_noise(), 0.03) * 0.8
+	var knock := 0.35 * exp(-fmod(t, 0.34) * 30.0) * _lowpass2(_noise(), 0.5)
+	return (rumble + knock) * 0.55
+
+
+func _creak(t: float, d: float) -> float:
+	var ph := fmod(t, 1.2) / 1.2
+	var squeak := sin(TAU * (300.0 + 120.0 * ph) * t) * 0.06 * smoothstep(0.0, 0.2, ph) * (1.0 - smoothstep(0.35, 0.6, ph))
+	return squeak + _lowpass(_noise(), 0.02) * 0.35
+
+
+func _buy(t: float, d: float) -> float:
+	var v := 0.0
+	var notes := [1046.5, 1318.5, 1568.0]
+	for i in range(3):
+		var st := i * 0.07
+		if t >= st:
+			var tt := t - st
+			v += sin(TAU * notes[i] * tt) * exp(-tt * 9.0) * 0.18
+	return v + sin(TAU * 1760.0 * t) * exp(-t * 14.0) * 0.08
+
+
+func _birds(t: float, d: float) -> float:
+	# seyrek kuş cıvıltıları (ortam)
+	var v := 0.0
+	var calls := [0.6, 0.78, 2.3, 2.42, 2.54, 4.1, 5.5, 5.62]
+	for c in calls:
+		var tt: float = t - c
+		if tt >= 0.0 and tt < 0.12:
+			var f := 2600.0 + 900.0 * sin(tt * 90.0) + 300.0 * float(int(c * 10.0) % 3)
+			v += sin(TAU * f * tt) * sin(PI * tt / 0.12) * 0.12
+	return v

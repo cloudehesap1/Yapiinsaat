@@ -124,7 +124,8 @@ func start() -> void:
 	player.anim.set_process(false)
 	player.rig.anim_player.speed_scale = 1.0
 	player.rig.anim_player.play("mix_mud", 0.3)
-	_build_ground_props(pp)
+	if pit.has_method("set_menu_preview"):
+		pit.call("set_menu_preview", true)
 	_phase = 0
 	_phase_t = 0.0
 	_set_all_visible(true)
@@ -135,6 +136,8 @@ func stop() -> void:
 		return
 	active = false
 	_set_all_visible(false)
+	if pit != null and pit.has_method("set_menu_preview"):
+		pit.call("set_menu_preview", false)
 	player.anim.set_process(true)
 	player.rig.anim_player.play("idle", 0.3)
 	player.anim.state = "idle"

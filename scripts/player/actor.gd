@@ -16,7 +16,7 @@ var _step_acc := 0.0
 var display_name := ""
 
 
-func _setup_actor(tint := Color(1, 1, 1)) -> void:
+func _setup_actor(tint := Color(1, 1, 1), model := "") -> void:
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	cap.radius = 0.28
@@ -27,6 +27,8 @@ func _setup_actor(tint := Color(1, 1, 1)) -> void:
 	rig = CharacterRig.new()
 	rig.name = "Rig"
 	rig.tint = tint
+	if model != "":
+		rig.model_path = model
 	add_child(rig)
 	anim = CharacterAnimationController.new()
 	anim.name = "AnimController"
@@ -41,14 +43,24 @@ func _setup_actor(tint := Color(1, 1, 1)) -> void:
 	floor_snap_length = 0.3
 
 
+## Elde taşınabilecek kerpiç sayısı (işçiler kendi değerini verir)
+func carry_cap() -> int:
+	return Game.carry_cap()
+
+
+## Hız çarpanı (işçiler kendi değerini verir)
+func speed_mult() -> float:
+	return Game.move_speed_mult()
+
+
 func carry_space() -> int:
 	if cart != null:
 		return 0
 	if inv.is_empty():
-		return Game.carry_cap()
-	if inv.kind == BrickInventory.Kind.MUD:
+		return carry_cap()
+	if not BrickInventory.is_brick(inv.kind):
 		return 0
-	return maxi(0, Game.carry_cap() - inv.count)
+	return maxi(0, carry_cap() - inv.count)
 
 
 func is_busy() -> bool:
@@ -68,7 +80,12 @@ func start_action(anim_name: String, commit: float, on_commit: Callable, events:
 		return false
 	velocity.x = 0
 	velocity.z = 0
-	return anim.play_action(anim_name, commit, on_commit, events, Game.action_speed(anim_name))
+	return anim.play_action(anim_name, commit, on_commit, events, Game.action_speed(anim_name) * action_mult())
+
+
+## Ek iş hızı çarpanı (işçi geliştirmesi)
+func action_mult() -> float:
+	return 1.0
 
 
 ## Aksiyon bittiğinde aynı istasyonda otomatik devam (ör. dök → doldur)
@@ -104,9 +121,9 @@ func carry_state() -> int:
 
 
 func max_speed(sprint: bool, run: bool) -> float:
-	var m := Game.move_speed_mult()
+	var m := speed_mult()
 	if cart != null:
-		return (2.9 if run else 1.5) * m
+		return (2.9 if run else 1.5) * m * Game.cart_speed_mult()
 	if not inv.is_empty():
 		var heavy := 0.05 * float(mini(inv.count, 12)) if BrickInventory.is_brick(inv.kind) else 0.0
 		return ((3.6 - heavy) if run else 1.45) * m

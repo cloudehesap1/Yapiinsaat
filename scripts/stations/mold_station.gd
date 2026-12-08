@@ -109,7 +109,7 @@ func get_action(a: Actor) -> Dictionary:
 		S.EMPTY:
 			if a.inv.kind == BrickInventory.Kind.MUD:
 				return {"id": "pour", "label": "Kalıba Dök", "enabled": true}
-			return {"id": "pour", "label": "Kalıba Dök", "enabled": false, "reason": "Önce çamur haznesinden çamur al"}
+			return {"id": "pour", "label": "Kalıba Dök", "enabled": false, "reason": "Önce karıştırma teknesinden kovayla çamur al"}
 		S.POURED:
 			return {"id": "fill", "label": "Kalıbı Doldur", "enabled": true}
 		S.FILLED:
@@ -138,8 +138,13 @@ func do_action(a: Actor, id: String) -> void:
 				tw.parallel().tween_property(a.inv, "mud_amount", 0.0, 0.6 * k)
 				tw.parallel().tween_method(_set_fill, 0.0, 0.8, 0.6 * k)
 			var commit := func():
-				# çamur kalıba aktarıldı
-				a.inv.clear()
+				# bir kalıplık çamur kalıba aktarıldı (kovada kalan varsa sonraki kalıba)
+				a.inv.take(1)
+				if not a.inv.is_empty():
+					var back := func():
+						a.inv.tray_tilt = 0.0
+						a.inv.mud_amount = 1.0
+					get_tree().create_timer(0.5).timeout.connect(back)
 				state = S.POURED
 				_set_fill(0.8)
 				a.queue_followup(self, "fill")

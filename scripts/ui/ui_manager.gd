@@ -51,6 +51,8 @@ var _modal_open := false
 var _bubble: PanelContainer
 var _bubble_lbl: Label
 var _bubble_text := ""
+var _bubble_since := 0.0
+var _imark: InteractMark
 var _tags_root: Control
 var _tag_pool: Array = []          # PanelContainer
 var _hud_blockers: Array = []      # etiketlerin girmeyeceği HUD parçaları
@@ -222,7 +224,7 @@ func _build_hud() -> void:
 	_proj_info = UITheme.label(pv, "", 14, UITheme.TEXT_DIM)
 	_hud_blockers.append(pp)
 	# --- sağ üst: yetenekler + duraklat
-	_skills_btn = _touch_button("Yetenekler", Vector2(170, 56), 1, 0, Vector2(-262, 14), open_shop, 21, false)
+	_skills_btn = _touch_button("Geliştir", Vector2(170, 56), 1, 0, Vector2(-262, 14), func(): open_shop(), 21, false)
 	_skills_dot = Panel.new()
 	var ds := StyleBoxFlat.new()
 	ds.bg_color = UITheme.GOLD
@@ -235,12 +237,12 @@ func _build_hud() -> void:
 	_pause_btn = _touch_button("II", Vector2(64, 56), 1, 0, Vector2(-82, 14), open_pause, 22, false)
 	# --- sağ: üretim durumu
 	var prp := _panel(_hud)
-	_anchor(prp, 1, 0, -352, 80, 336, 64)
-	_prod_lbl = UITheme.label(prp, "", 14, UITheme.TEXT_DIM, "medium")
+	_anchor(prp, 1, 0, -352, 80, 336, 76)
+	_prod_lbl = UITheme.label(prp, "", 13, UITheme.TEXT_DIM, "medium")
 	_hud_blockers.append(prp)
 	# --- yakınlaştırma
-	_touch_button("+", Vector2(56, 56), 1, 0, Vector2(-72, 160), func(): player.zoom_camera(0.85), 30)
-	_touch_button("−", Vector2(56, 56), 1, 0, Vector2(-72, 224), func(): player.zoom_camera(1.18), 30)
+	_touch_button("+", Vector2(56, 56), 1, 0, Vector2(-72, 170), func(): player.zoom_camera(0.85), 30)
+	_touch_button("−", Vector2(56, 56), 1, 0, Vector2(-72, 234), func(): player.zoom_camera(1.18), 30)
 	# --- sağ alt: etkileşim / bırak / koş
 	_action_btn = _touch_button("", Vector2(196, 196), 1, 1, Vector2(-226, -226), _on_action, 24)
 	_action_lbl = _action_btn.get_meta("label")
@@ -311,6 +313,11 @@ func _build_hud() -> void:
 	_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_build_bubble()
 	_build_letterbox()
+	_imark = InteractMark.new()
+	_imark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_imark.size = Vector2(1, 1)
+	_imark.visible = false
+	_tags_root.add_child(_imark)
 
 
 func _build_letterbox() -> void:
@@ -367,10 +374,10 @@ func _build_bubble() -> void:
 	st.border_color = Color(0.78, 0.6, 0.34)
 	st.set_border_width_all(2)
 	st.set_corner_radius_all(16)
-	st.content_margin_left = 16
-	st.content_margin_right = 16
-	st.content_margin_top = 9
-	st.content_margin_bottom = 9
+	st.content_margin_left = 13
+	st.content_margin_right = 13
+	st.content_margin_top = 6
+	st.content_margin_bottom = 7
 	st.shadow_color = Color(0, 0, 0, 0.3)
 	st.shadow_size = 6
 	st.shadow_offset = Vector2(0, 3)
@@ -378,7 +385,7 @@ func _build_bubble() -> void:
 	_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bubble.visible = false
 	_hud.add_child(_bubble)
-	_bubble_lbl = UITheme.label(_bubble, "", 18, Color(0.24, 0.15, 0.08), "title_semi")
+	_bubble_lbl = UITheme.label(_bubble, "", 16, Color(0.24, 0.15, 0.08), "title_semi")
 	_bubble_lbl.remove_theme_color_override("font_shadow_color")
 	_bubble_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var tail := BubbleTail.new()
@@ -415,11 +422,18 @@ func _update_bubble() -> void:
 		return
 	if txt != _bubble_text:
 		_bubble_text = txt
+		_bubble_since = 0.0
 		_bubble_lbl.text = txt
 		_bubble.reset_size()
 		_bubble.modulate.a = 0.0
 		var tw := _bubble.create_tween()
 		tw.tween_property(_bubble, "modulate:a", 1.0, 0.2)
+	# baloncuk yalnızca yönlendirme değişince kısa süre görünür (ekranı kaplamaz)
+	_bubble_since += get_process_delta_time()
+	if _bubble_since > 3.6:
+		_bubble.visible = false
+		tail.visible = false
+		return
 	_bubble.visible = true
 	tail.visible = true
 	var sz := _bubble.size
@@ -546,9 +560,15 @@ func _on_sprint() -> void:
 
 # ------------------------------------------------------------------ güncelleme
 func _process(delta: float) -> void:
+	if _shop != null and _shop.visible and _shop_cat == "İŞÇİLER":
+		_shop_tick -= delta
+		if _shop_tick <= 0.0:
+			_shop_tick = 0.5
+			_update_worker_status()
 	if player == null or not _hud.visible:
 		return
 	_update_bubble()
+	_update_imark()
 	_update_tags(delta)
 	_update_waypoint()
 	if _toast_t > 0.0:
@@ -577,7 +597,7 @@ func _process(delta: float) -> void:
 		_drop_lbl.text = "Arabayı\nBırak"
 		_drop_btn.visible = true
 	elif not player.inv.is_empty():
-		_drop_lbl.text = "Bırak" if BrickInventory.is_brick(player.inv.kind) else "Çamuru\nDök"
+		_drop_lbl.text = "Bırak" if BrickInventory.is_brick(player.inv.kind) else ("Samanı\nBırak" if player.inv.kind == BrickInventory.Kind.STRAW else "Kovayı\nBoşalt")
 		_drop_btn.visible = true
 	else:
 		_drop_btn.visible = false
@@ -646,7 +666,9 @@ func _process(delta: float) -> void:
 		else:
 			busy_m += 1
 	var drying := yard.count_state(DryingYard.Slot.DRYING) + yard.count_state(DryingYard.Slot.RESERVED)
-	_prod_lbl.text = "Kalıplar   %d boş · %d dolu · %d hazır\nKurutma   %d kuruyor · %d kuru · %d yer" % [free_m, busy_m, ready_m, drying, yard.dry_count(), yard.free_slots()]
+	var tr: MixTrough = world.get("mud_pit")
+	var st: BrickStore = world.get("store")
+	_prod_lbl.text = "Tekne   toprak %d · su %d · saman %d · çamur %d\nKalıp   %d boş · %d dolu · %d hazır\nKurutma   %d kuruyor · %d kuru · depo %d" % [tr.soil, tr.water, tr.straw, tr.mud, free_m, busy_m, ready_m, drying, yard.dry_count(), st.count]
 	# alınabilir yetenek işareti
 	var any := false
 	for sd in Game.SKILLS:
@@ -772,8 +794,13 @@ func is_modal_open() -> bool:
 
 
 # --- yetenek mağazası
+var _shop_scroll: ScrollContainer
+var _worker_status: Array = []    # [Label, işçi sırası]
+var _shop_tick := 0.0
+
+
 func _build_shop() -> void:
-	var r := _modal("Yetenekler", 1060, 680)
+	var r := _modal("Geliştirmeler", 1200, 690)
 	_shop = r[0]
 	var hb: HBoxContainer = r[2]
 	var mh := HBoxContainer.new()
@@ -784,25 +811,35 @@ func _build_shop() -> void:
 	_shop_money = UITheme.label(mh, "", 21, UITheme.GOLD, "title")
 	var vb: VBoxContainer = r[1]
 	_shop_tabs = HBoxContainer.new()
-	_shop_tabs.add_theme_constant_override("separation", 10)
+	_shop_tabs.add_theme_constant_override("separation", 8)
 	vb.add_child(_shop_tabs)
 	for cat in Game.CATEGORIES:
 		var c: String = cat
 		var pick := func():
 			_shop_cat = c
 			_refresh_shop()
-		var b := UITheme.button(_shop_tabs, c, pick, Vector2(200, 52))
+			_shop_scroll.scroll_horizontal = 0
+		var b := UITheme.button(_shop_tabs, c, pick, Vector2(206, 50))
 		b.toggle_mode = true
 		b.set_meta("cat", c)
+	_shop_scroll = ScrollContainer.new()
+	_shop_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_shop_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_shop_scroll.scroll_deadzone = 12
+	vb.add_child(_shop_scroll)
 	_shop_grid = HBoxContainer.new()
-	_shop_grid.add_theme_constant_override("separation", 16)
+	_shop_grid.add_theme_constant_override("separation", 14)
 	_shop_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_child(_shop_grid)
-	var hint := UITheme.label(vb, "Akçe: duvara oturan her tuğla 1 akçe · her inşaat evresinde ve ev bitince bonus", 14, UITheme.TEXT_DIM)
+	_shop_scroll.add_child(_shop_grid)
+	var hint := UITheme.label(vb, "Duvara oturan her kerpiç 1 akçe · her inşaat evresinde ve ev bitince bonus · kartları yana kaydır", 14, UITheme.TEXT_DIM)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
-func open_shop() -> void:
+func open_shop(cat := "") -> void:
+	if cat != "":
+		_shop_cat = cat
+	if not (_shop_cat in Game.CATEGORIES):
+		_shop_cat = Game.CATEGORIES[0]
 	_refresh_shop()
 	_open(_shop)
 	var tut: Tutorial = world.get("tutorial")
@@ -810,14 +847,57 @@ func open_shop() -> void:
 		tut.notify_skills_opened()
 
 
+func _card(min_w := 252.0) -> VBoxContainer:
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", UITheme.parchment_box(16))
+	card.custom_minimum_size = Vector2(min_w, 480)
+	_shop_grid.add_child(card)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	card.add_child(v)
+	return v
+
+
+func _ink(parent: Control, text: String, size: int, color := UITheme.INK, kind := "body", center := false) -> Label:
+	var l := UITheme.label(parent, text, size, color, kind)
+	l.remove_theme_color_override("font_shadow_color")
+	if center:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
+
+
+func _icon(parent: Control, id: String, h := 124.0, dim := false) -> void:
+	var icon := TextureRect.new()
+	var path := "res://assets/ui/skills/%s.png" % id
+	icon.texture = load(path) if ResourceLoader.exists(path) else null
+	icon.custom_minimum_size = Vector2(0, h)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if dim:
+		icon.modulate = Color(0.55, 0.52, 0.5)
+	parent.add_child(icon)
+
+
+func _spacer(parent: Control) -> void:
+	var sp := Control.new()
+	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(sp)
+
+
 func _refresh_shop() -> void:
 	if _shop_grid == null:
 		return
 	_refresh_top()
+	_worker_status.clear()
 	for b in _shop_tabs.get_children():
 		(b as Button).button_pressed = str(b.get_meta("cat")) == _shop_cat
 	for c in _shop_grid.get_children():
 		c.queue_free()
+	if _shop_cat == "İŞÇİLER":
+		_refresh_workers()
+		return
 	for sd in Game.SKILLS:
 		if sd["cat"] != _shop_cat:
 			continue
@@ -826,53 +906,131 @@ func _refresh_shop() -> void:
 		var lv := Game.skill(id)
 		var mx: int = sd["max"]
 		var cost := Game.skill_cost(id)
-		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", UITheme.box(Color(0.18, 0.13, 0.095, 0.95), UITheme.LINE_SOFT, 12, 1, 18))
-		card.custom_minimum_size = Vector2(322, 450)
-		_shop_grid.add_child(card)
-		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", 6)
-		card.add_child(v)
-		# üstte büyük yetenek görseli, altında ad ve seviye
-		var icon := TextureRect.new()
-		icon.texture = load("res://assets/ui/skills/%s.png" % id)
-		icon.custom_minimum_size = Vector2(0, 178)
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if cost >= 0 and Game.money < cost:
-			icon.modulate = Color(0.8, 0.78, 0.76)
-		v.add_child(icon)
-		var nl := UITheme.label(v, nm, 20, UITheme.TEXT, "title")
-		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var lock := Game.skill_locked(id)
+		var v := _card()
+		_icon(v, id, 124.0, lock != "")
+		_ink(v, nm, 18, UITheme.INK, "title", true)
 		var pc := CenterContainer.new()
 		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		v.add_child(pc)
 		var ph := HBoxContainer.new()
-		ph.add_theme_constant_override("separation", 10)
+		ph.add_theme_constant_override("separation", 8)
 		ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pc.add_child(ph)
 		UITheme.pips(ph, lv, mx)
-		UITheme.label(ph, ("SV %d / %d" % [lv, mx]) if cost >= 0 else "EN ÜST SEVİYE", 12, UITheme.TEXT_DIM if cost >= 0 else UITheme.GOLD, "caps")
-		var d := UITheme.label(v, str(sd["desc"]), 15, UITheme.TEXT_DIM)
+		_ink(ph, ("SV %d / %d" % [lv, mx]) if cost >= 0 else "EN ÜST", 11, UITheme.INK_DIM, "caps")
+		var d := _ink(v, str(sd["desc"]), 13, UITheme.INK_DIM, "body", true)
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.custom_minimum_size = Vector2(270, 44)
-		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var sp := Control.new()
-		sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		v.add_child(sp)
-		UITheme.label(v, "Şu an:  " + Game.skill_effect(id, lv), 15, UITheme.TEXT, "semi")
+		d.custom_minimum_size = Vector2(216, 56)
+		_spacer(v)
+		_ink(v, "Şimdi:  " + Game.skill_effect(id, lv), 14, UITheme.INK, "semi")
 		if cost >= 0:
-			UITheme.label(v, "Sonraki:  " + Game.skill_effect(id, lv + 1), 15, UITheme.OK, "semi")
+			_ink(v, "Sonraki:  " + Game.skill_effect(id, lv + 1), 14, UITheme.INK_OK, "semi")
 		var buy := func():
 			if Game.buy_skill(id):
 				show_toast("%s → seviye %d" % [nm, Game.skill(id)])
 			_refresh_shop()
 		var txt := "Tamamlandı" if cost < 0 else ("Geliştir  ·  %d akçe" % cost)
-		var b := UITheme.button(v, txt, buy, Vector2(270, 58))
-		b.disabled = cost < 0 or Game.money < cost
-		if cost >= 0 and Game.money < cost:
+		if lock != "":
+			_ink(v, "KİLİTLİ · " + lock, 12, Color(0.55, 0.2, 0.12), "caps", true)
+			txt = "%d akçe" % cost
+		var b := UITheme.button(v, txt, buy, Vector2(216, 54))
+		b.disabled = cost < 0 or Game.money < cost or lock != ""
+		if cost >= 0 and Game.money < cost and lock == "":
 			b.text = "%d akçe gerekli" % cost
+
+
+## İşçiler: tutma, görev verme, durum, hız/kapasite geliştirme
+func _refresh_workers() -> void:
+	var ws: Array = world.get("workers")
+	for i in range(Game.MAX_WORKERS):
+		if i < Game.workers.size():
+			var wd: Dictionary = Game.workers[i]
+			var v := _card(268.0)
+			var top := HBoxContainer.new()
+			top.add_theme_constant_override("separation", 8)
+			v.add_child(top)
+			var ic := VBoxContainer.new()
+			ic.custom_minimum_size = Vector2(84, 84)
+			top.add_child(ic)
+			_icon(ic, "isci", 84.0)
+			var nv := VBoxContainer.new()
+			nv.add_theme_constant_override("separation", 0)
+			nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			top.add_child(nv)
+			_ink(nv, str(wd["name"]), 20, UITheme.INK, "title")
+			var md := WorkerModels.find(str(wd["model"]))
+			var ml := _ink(nv, str(md["name"]) + (" · geçici model" if md.get("temp", false) else ""), 12, UITheme.INK_DIM)
+			ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_ink(v, "GÖREV", 11, UITheme.INK_DIM, "caps")
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 6)
+			v.add_child(row)
+			var idx := i
+			var cur := str(wd.get("task", ""))
+			var opts: Array = [""] + Worker.TASKS
+			var ci := maxi(0, opts.find(cur))
+			var prev := func():
+				Game.set_worker_task(idx, str(opts[(ci - 1 + opts.size()) % opts.size()]))
+				_refresh_shop()
+			var next := func():
+				Game.set_worker_task(idx, str(opts[(ci + 1) % opts.size()]))
+				_refresh_shop()
+			UITheme.button(row, "‹", prev, Vector2(46, 46))
+			var tl := _ink(row, str(Worker.TASK_NAMES.get(cur, "")), 15, UITheme.INK, "semi", true)
+			tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			tl.custom_minimum_size = Vector2(130, 0)
+			UITheme.button(row, "›", next, Vector2(46, 46))
+			var st := _ink(v, "", 13, UITheme.INK_OK, "medium")
+			st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			st.custom_minimum_size = Vector2(230, 36)
+			_worker_status.append([st, i])
+			var spd := int(wd.get("spd", 0))
+			var cap := int(wd.get("cap", 0))
+			_ink(v, "Hız  sv %d / %d   ·   %%%d" % [spd, Game.WORKER_UP_MAX, int(100 * 0.9 * (1.0 + 0.15 * spd))], 13, UITheme.INK)
+			_ink(v, "Taşıma  %d kerpiç" % (6 + 2 * cap), 13, UITheme.INK)
+			_spacer(v)
+			for key in ["spd", "cap"]:
+				var k2: String = key
+				var c2 := Game.worker_up_cost(wd, k2)
+				var up := func():
+					if Game.upgrade_worker(idx, k2):
+						show_toast("%s geliştirildi" % str(wd["name"]))
+					_refresh_shop()
+				var lbl := ("Hız" if k2 == "spd" else "Kapasite")
+				var bt := UITheme.button(v, ("%s +  ·  %d akçe" % [lbl, c2]) if c2 >= 0 else "%s en üstte" % lbl, up, Vector2(230, 48))
+				bt.disabled = c2 < 0 or Game.money < c2
+		else:
+			var v2 := _card(252.0)
+			var locked := i > Game.workers.size()
+			_icon(v2, "isci", 124.0, locked)
+			_ink(v2, "Yeni İşçi", 18, UITheme.INK, "title", true)
+			var md2 := WorkerModels.find(WorkerModels.default_for(i))
+			_ink(v2, str(md2["name"]), 13, UITheme.INK_DIM, "body", true)
+			var dd := _ink(v2, "Tut, görev ver; kendisi çalışsın. Su, toprak, çamur, kalıp, kurutma, toplama veya inşaata taşıma.", 13, UITheme.INK_DIM, "body", true)
+			dd.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			dd.custom_minimum_size = Vector2(216, 70)
+			_spacer(v2)
+			var cost := Game.worker_cost(i)
+			var hire := func():
+				if Game.hire_worker(WorkerModels.default_for(Game.workers.size())):
+					show_toast("Yeni işçi tutuldu — görevini seç")
+				_refresh_shop()
+			if locked:
+				_ink(v2, "KİLİTLİ · önce önceki işçiyi tut", 12, Color(0.55, 0.2, 0.12), "caps", true)
+			var hb2 := UITheme.button(v2, ("İşçi Tut  ·  %d akçe" % cost), hire, Vector2(216, 54))
+			hb2.disabled = locked or Game.money < cost
+	_update_worker_status()
+
+
+func _update_worker_status() -> void:
+	var ws: Array = world.get("workers")
+	for e in _worker_status:
+		var l: Label = e[0]
+		var i: int = e[1]
+		if i < ws.size() and is_instance_valid(l):
+			l.text = "Durum: " + str((ws[i] as Worker).status)
 
 
 # --- ayarlar
@@ -940,7 +1098,7 @@ func _build_pause() -> void:
 		_close(_pause)
 	var menu := func(): world.call("return_to_menu")
 	UITheme.button(vb, "Devam Et", resume, Vector2(420, 60))
-	UITheme.button(vb, "Yetenekler", skills, Vector2(420, 60))
+	UITheme.button(vb, "Geliştirmeler", skills, Vector2(420, 60))
 	UITheme.button(vb, "Ayarlar", sett, Vector2(420, 60))
 	UITheme.button(vb, "Kaydet", save, Vector2(420, 60))
 	UITheme.button(vb, "Ana Menü", menu, Vector2(420, 60))
@@ -1135,6 +1293,36 @@ func popup_reward(world_pos: Vector3) -> void:
 	tw.parallel().tween_property(h, "modulate:a", 0.0, 0.5).set_delay(0.38)
 	var hide := func(): h.visible = false
 	tw.tween_callback(hide)
+
+
+# ------------------------------------------------------------------ etkileşim işareti
+## Ustanın erişebildiği nesnenin üstünde küçük, şık bir işaret (yapılabilir iş varsa)
+func _update_imark() -> void:
+	var tg := player.current_target
+	var cam := get_viewport().get_camera_3d()
+	if tg == null or cam == null or _modal_open or player.anim.is_busy() or not player.current_action.get("enabled", false):
+		_imark.visible = false
+		return
+	var p := tg.global_position + Vector3(0, 1.15, 0)
+	if tg is DryingYard or tg is ConstructionSite:
+		p = tg.global_position + Vector3(0, 0.9, 0)
+	if cam.is_position_behind(p):
+		_imark.visible = false
+		return
+	_imark.visible = true
+	_imark.position = cam.unproject_position(p).round()
+	_imark.queue_redraw()
+
+
+class InteractMark extends Control:
+	func _draw() -> void:
+		var t := Time.get_ticks_msec() * 0.001
+		var k := 0.5 + 0.5 * sin(t * 4.0)
+		var gold := Color(1.0, 0.84, 0.45)
+		draw_circle(Vector2.ZERO, 11.0 + 5.0 * k, Color(1.0, 0.85, 0.5, 0.18 * (1.0 - k)))
+		draw_circle(Vector2.ZERO, 9.0, Color(0.1, 0.07, 0.04, 0.85))
+		draw_arc(Vector2.ZERO, 9.0, 0, TAU, 24, gold, 2.0, true)
+		draw_colored_polygon(PackedVector2Array([Vector2(0, -4.5), Vector2(4.5, 0), Vector2(0, 4.5), Vector2(-4.5, 0)]), gold)
 
 
 # ------------------------------------------------------------------ ekran hedef işareti

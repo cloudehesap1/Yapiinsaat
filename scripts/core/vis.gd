@@ -266,38 +266,120 @@ const GROUND_SHADER := """
 shader_type spatial;
 uniform sampler2D noise_a : repeat_enable, filter_linear_mipmap;
 uniform sampler2D noise_b : repeat_enable, filter_linear_mipmap;
-uniform vec3 sand1 : source_color = vec3(0.74, 0.60, 0.43);
-uniform vec3 sand2 : source_color = vec3(0.62, 0.48, 0.33);
-uniform vec3 dirt : source_color = vec3(0.56, 0.44, 0.32);
-uniform vec4 zones[16];
+uniform vec3 grass1 : source_color = vec3(0.34, 0.45, 0.19);
+uniform vec3 grass2 : source_color = vec3(0.25, 0.36, 0.14);
+uniform vec3 dryg : source_color = vec3(0.52, 0.50, 0.28);
+uniform vec3 dirt : source_color = vec3(0.47, 0.37, 0.26);
+uniform vec4 zones[24];
 uniform int zone_count = 0;
+uniform vec4 paths[16];
+uniform int path_count = 0;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+float seg_d(vec2 p, vec2 a, vec2 b) {
+	vec2 pa = p - a; vec2 ba = b - a;
+	float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.0001), 0.0, 1.0);
+	return length(pa - ba * h);
+}
 void fragment() {
 	vec2 p = wp.xz;
 	float n1 = texture(noise_a, p * 0.012).r;
 	float n2 = texture(noise_b, p * 0.09).r;
 	float n3 = texture(noise_a, p * 0.9).r;
 	float n4 = texture(noise_b, p * 3.1).r;
-	vec3 c = mix(sand1, sand2, smoothstep(0.3, 0.75, n1));
-	c *= 0.88 + 0.2 * n2;
-	c *= 0.94 + 0.1 * n3;
+	vec3 g = mix(grass1, grass2, smoothstep(0.3, 0.75, n1));
+	g = mix(g, dryg, smoothstep(0.62, 0.85, n2) * 0.45);
+	g *= 0.86 + 0.22 * n3;
+	// ince çimen dokusu
+	g *= 0.9 + 0.16 * smoothstep(0.35, 0.65, n4);
 	float work = 0.0;
-	for (int i = 0; i < 16; i++) {
+	for (int i = 0; i < 24; i++) {
 		if (i >= zone_count) break;
 		vec4 z = zones[i];
 		float d = length(p - z.xy) / z.z;
 		work = max(work, (1.0 - smoothstep(0.55, 1.0 + n2 * 0.35, d)) * z.w);
 	}
-	c = mix(c, dirt * (0.85 + 0.25 * n3), work);
-	// küçük çakıllar
-	float peb = smoothstep(0.8, 0.84, n4) * (0.4 + work * 0.6);
-	c = mix(c, c * 0.72, peb);
+	for (int j = 0; j < 16; j++) {
+		if (j >= path_count) break;
+		vec4 s = paths[j];
+		float d2 = seg_d(p, s.xy, s.zw);
+		work = max(work, 1.0 - smoothstep(0.7, 1.35 + n2 * 0.5, d2));
+	}
+	vec3 dc = dirt * (0.85 + 0.25 * n3);
+	// tekerlek izleri ve çakıl
+	float peb = smoothstep(0.8, 0.84, n4) * work;
+	dc = mix(dc, dc * 0.72, peb);
+	vec3 c = mix(g, dc, work);
 	ALBEDO = c;
-	ROUGHNESS = 0.96;
+	ROUGHNESS = 0.95;
 	NORMAL_MAP = normalize(vec3((n3 - 0.5) * 0.7, (n4 - 0.5) * 0.7, 1.0)) * 0.5 + 0.5;
 }
 """
+
+
+## Çimen öbekleri: çapraz dikdörtgenler, ucu sivrilen yapraklar (alfa kesimi), rüzgârda salınım
+const GRASS_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, shadows_disabled;
+uniform vec3 base_c : source_color = vec3(0.22, 0.32, 0.12);
+uniform vec3 tip_c : source_color = vec3(0.52, 0.6, 0.27);
+varying float h;
+varying vec3 tint;
+void vertex() {
+	h = 1.0 - UV.y;
+	tint = COLOR.rgb;
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float sway = sin(TIME * 1.6 + w.x * 0.35 + w.z * 0.27) * 0.06 + sin(TIME * 3.1 + w.x) * 0.015;
+	VERTEX.x += sway * h * h;
+	VERTEX.z += sway * 0.6 * h * h;
+	NORMAL = vec3(0.0, 1.0, 0.0);
+}
+float hash(float x) { return fract(sin(x * 91.17) * 43758.5); }
+void fragment() {
+	float x = UV.x * 7.0;
+	float id = floor(x);
+	float f = fract(x) - 0.5;
+	float top = 0.55 + 0.45 * hash(id + COLOR.r * 13.0);
+	float w = (1.0 - h / top) * 0.45;
+	if (h > top || abs(f) > w) { discard; }
+	ALBEDO = mix(base_c, tip_c, h / top) * tint;
+	ROUGHNESS = 0.9;
+	SPECULAR = 0.2;
+}
+"""
+
+
+static func grass_material() -> ShaderMaterial:
+	return _shader_mat("grass", GRASS_SHADER, {})
+
+
+## Uzak kale için taş örgü (dünya koordinatında sıralı bloklar)
+const STONE_SHADER := """
+shader_type spatial;
+uniform sampler2D noise_a : repeat_enable, filter_linear_mipmap;
+uniform vec3 c1 : source_color = vec3(0.66, 0.63, 0.57);
+uniform vec3 c2 : source_color = vec3(0.5, 0.48, 0.44);
+varying vec3 wp;
+varying vec3 wn;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = abs(normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz)); }
+void fragment() {
+	vec2 uv = wn.x > 0.5 ? wp.zy : (wn.z > 0.5 ? wp.xy : wp.xz);
+	uv *= vec2(1.2, 2.0);
+	float row = floor(uv.y);
+	uv.x += mod(row, 2.0) * 0.5;
+	vec2 f = fract(uv);
+	float mortar = smoothstep(0.0, 0.05, f.x) * smoothstep(1.0, 0.95, f.x) * smoothstep(0.0, 0.08, f.y) * smoothstep(1.0, 0.92, f.y);
+	float n = texture(noise_a, floor(uv) * 0.13).r;
+	float n2 = texture(noise_a, wp.xz * 0.05 + wp.y * 0.02).r;
+	vec3 c = mix(c2, c1, n) * (0.85 + 0.2 * n2);
+	ALBEDO = mix(c * 0.6, c, mortar);
+	ROUGHNESS = 0.95;
+}
+"""
+
+
+static func stone_wall_material() -> ShaderMaterial:
+	return _shader_mat("stone_wall", STONE_SHADER, {"noise_a": noise_tex(41, 0.05)})
 
 
 static func ground_material() -> ShaderMaterial:

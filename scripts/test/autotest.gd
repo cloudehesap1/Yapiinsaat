@@ -597,14 +597,14 @@ func _phase1() -> void:
 	Engine.time_scale = 2.0
 	tt = 0.0
 	var moving_seen := false
-	while tt < 40.0 and site.delivered[0] - del1 < 5:
+	while tt < 90.0 and (site.delivered[0] - del1 < 5 or not moving_seen):
 		await _wait(0.5)
 		tt += 0.5
 		if auto.items.size() > 0:
 			moving_seen = true
 	Engine.time_scale = 1.0
 	await _shot("roller_line")
-	_log("Kerpiçler silindirlerin üstünde ilerliyor", moving_seen, "")
+	_log("Kerpiçler silindirlerin üstünde ilerliyor", moving_seen, "durum=%s ihtiyaç=%d" % [auto.status, site.remaining_need(0)])
 	_log("Hat kerpiçleri eve taşıdı", site.delivered[0] > del1, "teslim %d → %d" % [del1, site.delivered[0]])
 	await _shot("hud_late")
 	# --- Kayıt

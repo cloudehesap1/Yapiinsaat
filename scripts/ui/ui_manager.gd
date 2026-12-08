@@ -413,7 +413,7 @@ func _process(delta: float) -> void:
 	var site: ConstructionSite = world.call("active_site")
 	if site != null:
 		_proj_title.text = "%d/10 · %s" % [site.index + 1, site.bp.title]
-		_proj_row.text = "Sıra %d / %d" % [mini(site.current_row() + 1, site.bp.rows), site.bp.rows]
+		_proj_row.text = "SIRA %d / %d" % [mini(site.current_row() + 1, site.bp.rows), site.bp.rows]
 		_proj_bar.max_value = site.total()
 		_proj_bar.value = site.placed
 		var stock := site.stock[0] + site.stock[1]

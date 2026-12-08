@@ -605,11 +605,11 @@ func _process(delta: float) -> void:
 	_sprint_btn.modulate = Color(1.2, 1.1, 0.85) if player.sprint else Color(1, 1, 1)
 	# elde taşınan
 	if player.cart != null:
-		_carry_lbl.text = "El arabası  %d / %d kuru tuğla" % [player.cart.load_count, player.cart.capacity()]
+		_carry_lbl.text = "El arabası  %d / %d kuru kerpiç" % [player.cart.load_count, player.cart.capacity()]
 		_carry_bar.max_value = player.cart.capacity()
 		_carry_bar.value = player.cart.load_count
 	elif player.inv.is_empty():
-		_carry_lbl.text = "Eller boş  ·  kapasite %d tuğla" % Game.carry_cap()
+		_carry_lbl.text = "Eller boş  ·  kapasite %d kerpiç" % Game.carry_cap()
 		_carry_bar.max_value = Game.carry_cap()
 		_carry_bar.value = 0
 	elif player.inv.kind == BrickInventory.Kind.MUD:
@@ -629,7 +629,7 @@ func _process(delta: float) -> void:
 		_proj_bar.max_value = site.total()
 		_proj_bar.value = site.placed
 		var stock := site.stock[0] + site.stock[1]
-		_proj_info.text = "Duvar %.1f / %.1f m   ·   %d / %d tuğla   ·   stokta %d" % [site.built_height(), site.bp.size.y, site.placed, site.total(), stock]
+		_proj_info.text = "Duvar %.1f / %.1f m   ·   %d / %d kerpiç   ·   stokta %d" % [site.built_height(), site.bp.size.y, site.placed, site.total(), stock]
 	else:
 		_proj_title.text = "KERPİÇ EV"
 		_proj_stage.text = "·  TAMAMLANDI"
@@ -960,8 +960,9 @@ func _refresh_workers() -> void:
 			top.add_child(nv)
 			_ink(nv, str(wd["name"]), 20, UITheme.INK, "title")
 			var md := WorkerModels.find(str(wd["model"]))
-			var ml := _ink(nv, str(md["name"]) + (" · geçici model" if md.get("temp", false) else ""), 12, UITheme.INK_DIM)
-			ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_ink(nv, str(md["name"]), 12, UITheme.INK_DIM)
+			if md.get("temp", false):
+				_ink(nv, "geçici model", 11, UITheme.INK_DIM, "caps")
 			_ink(v, "GÖREV", 11, UITheme.INK_DIM, "caps")
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 6)
@@ -1137,8 +1138,8 @@ func show_completed(title: String, bonus: int, xp_gain: int, _next_title: String
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var sec := int(Game.stats.get("play_time", 0.0))
 	var rows := [
-		["Örülen kerpiç", "%d tuğla" % bricks],
-		["Tuğlalardan kazanılan", "+%d akçe" % bricks],
+		["Örülen kerpiç", "%d kerpiç" % bricks],
+		["Kerpiçlerden kazanılan", "+%d akçe" % bricks],
 		["Tamamlama bonusu", "+%d akçe" % bonus],
 		["Tecrübe", "+%d TP  ·  Usta seviyesi %d" % [xp_gain, Game.level()]],
 		["Toplam süre", "%d sa %02d dk" % [sec / 3600, (sec / 60) % 60] if sec >= 3600 else "%d dk %02d sn" % [sec / 60, sec % 60]],

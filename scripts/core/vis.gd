@@ -321,8 +321,8 @@ void fragment() {
 const GRASS_SHADER := """
 shader_type spatial;
 render_mode cull_disabled, shadows_disabled;
-uniform vec3 base_c : source_color = vec3(0.22, 0.32, 0.12);
-uniform vec3 tip_c : source_color = vec3(0.52, 0.6, 0.27);
+uniform vec3 base_c : source_color = vec3(0.27, 0.38, 0.15);
+uniform vec3 tip_c : source_color = vec3(0.56, 0.64, 0.3);
 varying float h;
 varying vec3 tint;
 void vertex() {
@@ -342,6 +342,7 @@ void fragment() {
 	float top = 0.55 + 0.45 * hash(id + COLOR.r * 13.0);
 	float w = (1.0 - h / top) * 0.45;
 	if (h > top || abs(f) > w) { discard; }
+	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 	ALBEDO = mix(base_c, tip_c, h / top) * tint;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.2;

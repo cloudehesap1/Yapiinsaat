@@ -117,7 +117,7 @@ func _process(delta: float) -> void:
 		_timer_label.text = ""
 	var dry := count_state(Slot.DRY)
 	if dry > 0:
-		_timer_label.text = ("%d kuru tuğla hazır" % dry) + (("   ·   " + _timer_label.text) if _timer_label.text != "" else "")
+		_timer_label.text = ("%d kuru kerpiç hazır" % dry) + (("   ·   " + _timer_label.text) if _timer_label.text != "" else "")
 
 
 func count_state(st: int) -> int:
@@ -175,21 +175,21 @@ func get_action(a: Actor) -> Dictionary:
 	if a.inv.kind == BrickInventory.Kind.WET:
 		if free_slots() > 0:
 			return {"id": "place", "label": "Kurumaya Diz (%d)" % a.inv.count, "enabled": true}
-		return {"id": "place", "label": "Kurumaya Diz", "enabled": false, "reason": "Kurutma alanı dolu — kuru tuğlaları topla"}
+		return {"id": "place", "label": "Kurumaya Diz", "enabled": false, "reason": "Kurutma alanı dolu — kuru kerpiçleri topla"}
 	if a.inv.kind == BrickInventory.Kind.MUD:
 		return {"id": "", "label": "Kurutma", "enabled": false, "reason": "Çamuru önce kalıba dök"}
 	if a.inv.is_empty() or (a.inv.kind == BrickInventory.Kind.DRY and a.carry_space() > 0):
 		if dry_count() > 0:
-			return {"id": "collect", "label": "Kuru Tuğla Topla (%d)" % mini(dry_count(), a.carry_space()), "enabled": true}
-		return {"id": "collect", "label": "Kuru Tuğla Topla", "enabled": false, "reason": _wait_reason()}
+			return {"id": "collect", "label": "Kuru Kerpiç Topla (%d)" % mini(dry_count(), a.carry_space()), "enabled": true}
+		return {"id": "collect", "label": "Kuru Kerpiç Topla", "enabled": false, "reason": _wait_reason()}
 	return {"id": "", "label": "Kurutma", "enabled": false, "reason": "Ellerin dolu"}
 
 
 func _wait_reason() -> String:
 	var n := next_dry_in()
 	if n < INF:
-		return "Tuğlalar henüz kurumadı (%d sn)" % int(ceil(n))
-	return "Kurutma alanında tuğla yok"
+		return "Kerpiçler henüz kurumadı (%d sn)" % int(ceil(n))
+	return "Kurutma alanında kerpiç yok"
 
 
 func _nearest_slots(pos: Vector3, st: int, n: int) -> Array[int]:

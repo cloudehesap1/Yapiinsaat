@@ -9,7 +9,7 @@ var _vis: Node3D
 
 func _ready() -> void:
 	radius = 1.3
-	title = "Tuğla Yığını"
+	title = "Kerpiç Yığını"
 	_vis = Node3D.new()
 	add_child(_vis)
 	_rebuild()

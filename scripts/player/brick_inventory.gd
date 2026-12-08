@@ -29,8 +29,8 @@ func _ready() -> void:
 static func kind_name(k: int) -> String:
 	match k:
 		Kind.MUD: return "çamur"
-		Kind.WET: return "yaş tuğla"
-		Kind.DRY: return "kuru tuğla"
+		Kind.WET: return "yaş kerpiç"
+		Kind.DRY: return "kuru kerpiç"
 		Kind.STONE: return "taş blok"
 		Kind.SOIL: return "toprak"
 		Kind.WATER: return "su"

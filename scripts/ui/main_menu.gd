@@ -138,7 +138,7 @@ func _refresh_progress() -> void:
 		bar.max_value = site.total()
 		bar.value = site.placed
 		_progress.add_child(bar)
-		UITheme.label(_progress, "%d / %d tuğla yerleşti" % [site.placed, site.total()], 16, UITheme.TEXT_DIM)
+		UITheme.label(_progress, "%d / %d kerpiç yerleşti" % [site.placed, site.total()], 16, UITheme.TEXT_DIM)
 	else:
 		UITheme.label(_progress, "Kerpiç ev tamamlandı", 19, UITheme.OK)
 	UITheme.label(_progress, "Yerleşen kerpiç: %d  ·  İşçi: %d" % [int(Game.stats.get("bricks_placed", 0)), Game.workers.size()], 16, UITheme.TEXT_DIM)

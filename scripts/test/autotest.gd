@@ -349,7 +349,7 @@ func _phase1() -> void:
 		tt += 0.5
 		peak_w = maxi(peak_w, tr.water)
 		peak_s = maxi(peak_s, tr.soil)
-		if not shot_w and tt > 20.0:
+		if not shot_w and tt > 6.0:
 			shot_w = true
 			Engine.time_scale = 1.0
 			await _shot("workers_working")
@@ -427,7 +427,10 @@ func _phase1() -> void:
 	_log("Hızlı Kalıplama: dökme+doldurma kısaldı", pour_ms_2 < pour_ms_1, "%d → %d ms" % [pour_ms_1, pour_ms_2])
 	_log("Kovada bir kalıplık çamur kaldı", p.inv.kind == BrickInventory.Kind.MUD and p.inv.count == 1, "")
 	p.drop()
-	await _wait(0.8)
+	await _wait(0.3)
+	while p.anim.is_busy():
+		await _frames(2)
+	await _frames(6)
 	await _do_interact(mold2, ["remove_mold"], "Kalıbı kaldırır (2)")
 	_log("Büyük Kalıplar: 4 kerpiç çıktı", mold2.bricks_left == 4, "kerpiç=%d" % mold2.bricks_left)
 	await _do_interact(mold2, ["pick_up_brick"], "Yaş kerpiç alır (2)")
@@ -518,7 +521,7 @@ func _phase1() -> void:
 	Game.save_game()
 	var save := Game.read_save()
 	_log("Kayıt: yetenekler, işçiler, kova, eğitim yazıldı", save.has("skills") and (save.get("workers", []) as Array).size() == 5 and bool(save.get("has_bucket", false)) and int(save.get("tutorial_step", -1)) == 7, "")
-	var expect := {"money": Game.money, "placed": site.launched, "rewarded0": Game.rewarded_count(0),
+	var expect := {"money": Game.money, "placed": site.launched, "rewarded0": Game.rewarded_count(0), "sb": int(Game.stats.get("stage_bonus", 0)),
 		"skills": Game.skills.duplicate(), "workers": Game.workers.size(), "trough_mud": tr.mud}
 	var f := FileAccess.open("user://autotest_expect.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(expect))
@@ -541,8 +544,13 @@ func _phase2() -> void:
 	var site: ConstructionSite = world.call("active_site")
 	var tr: MixTrough = world.get("mud_pit")
 	_log("Yeniden açılış: kaldığı yerden devam", Game.loaded_from_save and world.get("state") == "play", "")
-	_log("Akçe korundu", Game.money == int(expect["money"]), "%d / %d" % [Game.money, int(expect["money"])])
-	_log("Ödül kimlikleri korundu", Game.rewarded_count(0) == int(expect["rewarded0"]), "")
+	# kayıt anında havadaki / stoktaki kerpiçler açılışta yerine oturur: her biri yalnız bir kez akçe
+	var sbx := 0
+	for k in range(int(expect["sb"]) + 1, int(Game.stats.get("stage_bonus", 0)) + 1):
+		sbx += int((world.get("stage_bonus") as Array)[k])
+	var new_rewards := Game.rewarded_count(0) - int(expect["rewarded0"])
+	_log("Akçe korundu (yalnız yeni yerleşenler eklendi)", Game.money == int(expect["money"]) + new_rewards + sbx, "%d = %d + %d + %d" % [Game.money, int(expect["money"]), new_rewards, sbx])
+	_log("Ödül kimlikleri korundu (tekrar ödül yok)", Game.rewarded_count(0) >= int(expect["rewarded0"]) and Game.rewarded_count(0) <= site.launched, "%d ≤ %d" % [Game.rewarded_count(0), site.launched])
 	var sk: Dictionary = expect["skills"]
 	var sk_ok := true
 	for k in sk.keys():
@@ -550,7 +558,7 @@ func _phase2() -> void:
 			sk_ok = false
 	_log("Geliştirme seviyeleri korundu", sk_ok, "")
 	_log("İşçiler korundu (dünyada)", Game.workers.size() == int(expect["workers"]) and (world.get("workers") as Array).size() == int(expect["workers"]), "")
-	_log("Ev ilerlemesi korundu", site != null and site.launched == int(expect["placed"]), "")
+	_log("Ev ilerlemesi korundu", site != null and site.launched >= int(expect["placed"]), "%d ≥ %d" % [site.launched, int(expect["placed"])])
 	_log("Teknedeki çamur korundu", tr.mud == int(expect["trough_mud"]), "")
 	_log("Kova kayıtta, eğitim tekrar başlamadı", Game.has_bucket and not (world.get("tutorial") as Tutorial).active(), "")
 	var m0 := Game.money

@@ -668,7 +668,7 @@ func roof_fade() -> float:
 func status_text() -> String:
 	if complete:
 		return "%s tamamlandı" % bp.title
-	return "%s · Sıra %d/%d · %d/%d tuğla" % [bp.title, mini(current_row() + 1, bp.rows), bp.rows, placed, total()]
+	return "%s · Sıra %d/%d · %d/%d kerpiç" % [bp.title, mini(current_row() + 1, bp.rows), bp.rows, placed, total()]
 
 
 func serialize() -> Dictionary:

@@ -51,10 +51,10 @@ func get_action(a: Actor) -> Dictionary:
 				return {"id": "deliver", "label": "Teslim Et", "enabled": false, "reason": "Bu evde taş gerekmiyor"}
 			return {"id": "deliver", "label": "Taş Teslim Et (%d)" % a.inv.count, "enabled": true}
 		BrickInventory.Kind.WET:
-			return {"id": "deliver", "label": "Teslim Et", "enabled": false, "reason": "Yaş tuğla inşaatta kullanılamaz — önce kurut"}
+			return {"id": "deliver", "label": "Teslim Et", "enabled": false, "reason": "Yaş kerpiç inşaatta kullanılamaz — önce kurut"}
 		BrickInventory.Kind.MUD:
-			return {"id": "deliver", "label": "Teslim Et", "enabled": false, "reason": "Çamurdan önce tuğla yapmalısın"}
-	return {"id": "deliver", "label": "Teslim Et", "enabled": false, "reason": "Elinde kuru tuğla yok"}
+			return {"id": "deliver", "label": "Teslim Et", "enabled": false, "reason": "Çamurdan önce kerpiç yapmalısın"}
+	return {"id": "deliver", "label": "Teslim Et", "enabled": false, "reason": "Elinde kuru kerpiç yok"}
 
 
 func do_action(a: Actor, id: String) -> void:

@@ -116,10 +116,10 @@ func get_action(a: Actor) -> Dictionary:
 			return {"id": "lift", "label": "Kalıbı Kaldır", "enabled": true}
 		S.DEMOLDED:
 			if a.inv.is_empty() or (a.inv.kind == BrickInventory.Kind.WET and a.carry_space() > 0):
-				return {"id": "take", "label": "Yaş Tuğla Al (%d)" % bricks_left, "enabled": true}
+				return {"id": "take", "label": "Yaş Kerpiç Al (%d)" % bricks_left, "enabled": true}
 			if a.inv.kind == BrickInventory.Kind.WET:
-				return {"id": "take", "label": "Yaş Tuğla Al", "enabled": false, "reason": "Taşıma kapasitesi dolu"}
-			return {"id": "take", "label": "Yaş Tuğla Al", "enabled": false, "reason": "Ellerin dolu"}
+				return {"id": "take", "label": "Yaş Kerpiç Al", "enabled": false, "reason": "Taşıma kapasitesi dolu"}
+			return {"id": "take", "label": "Yaş Kerpiç Al", "enabled": false, "reason": "Ellerin dolu"}
 	return {}
 
 

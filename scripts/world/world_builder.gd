@@ -451,7 +451,7 @@ func _production_props() -> void:
 		_solid(bp, Vector3(0.62, 0.9, 0.62))
 	# kovalar
 	var band := Vis.mat(Color(0.26, 0.25, 0.24), 0.45, 0.6)
-	for p in [Vector3(-5.4, 0, 5.2), Vector3(-9.2, 0, 0.4)]:
+	for p in [Vector3(-9.8, 0, -0.6), Vector3(-14.0, 0, 3.4)]:
 		Vis.cyl(root, 0.17, 0.14, 0.3, (p as Vector3) + Vector3(0, 0.15, 0), light, Vector3.ZERO, 12)
 		Vis.cyl(root, 0.172, 0.172, 0.025, (p as Vector3) + Vector3(0, 0.26, 0), band, Vector3.ZERO, 12)
 		_solid(p, Vector3(0.34, 0.3, 0.34))

@@ -33,7 +33,7 @@ func _ready() -> void:
 	var board := Vis.box(self, Vector3(1.3, 0.6, 0.06), Vector3(-COLS * DX * 0.5 - 0.6, 1.8, -0.4), Vis.wood_material(true))
 	board.rotation.y = 0.3
 	Vis.label(self, "KURUTMA ALANI", Vector3(-COLS * DX * 0.5 - 0.6, 2.25, -0.4))
-	_timer_label = Vis.label(self, "", Vector3(0, 0.6, 0), "info", 14.0)
+	_timer_label = Vis.label(self, "", Vector3(0, 0.25, -DZ * 3.0 - 0.6), "info", 14.0)
 
 
 func _rebuild() -> void:

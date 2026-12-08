@@ -82,7 +82,7 @@ func _process(delta: float) -> void:
 		var pl: Node3D = Game.world.get("player")
 		var cam := get_viewport().get_camera_3d()
 		if pl != null and cam != null:
-			want = 0.9 if occludes(cam.global_position, pl.global_position + Vector3(0, 1.1, 0)) else 0.0
+			want = 1.0 if occludes(cam.global_position, pl.global_position + Vector3(0, 1.1, 0)) else 0.0
 	if absf(want - _fade) < 0.001:
 		return
 	_fade = move_toward(_fade, want, delta * 3.5)

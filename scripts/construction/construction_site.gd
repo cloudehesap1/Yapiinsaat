@@ -640,16 +640,20 @@ func _add_door_and_windows(animated: bool) -> void:
 
 
 func _update_roof_fade(delta: float) -> void:
+	var pl: Node3D = Game.world.get("player") if Game.world != null else null
+	if pl != null and pl is PlayerController:
+		var lp0 := to_local(pl.global_position)
+		var ins := absf(lp0.x) < bp.size.x * 0.5 and absf(lp0.z) < bp.size.z * 0.5 and placed > 0 and built_height() > 1.0
+		(pl as PlayerController).interior_cam = ins
 	if _roof == null or _roof_mats.is_empty():
 		return
-	var pl: Node3D = Game.world.get("player") if Game.world != null else null
 	var cam := get_viewport().get_camera_3d()
 	var want := 0.0
 	if pl != null and cam != null and bool(Game.world.get("playing")):
 		var lp := to_local(pl.global_position)
 		var inside := absf(lp.x) < bp.size.x * 0.5 + 0.2 and absf(lp.z) < bp.size.z * 0.5 + 0.2
 		if inside and cam.global_position.y > global_position.y + bp.size.y - 0.3:
-			want = 0.88
+			want = 1.0
 	if absf(want - _roof_fade) < 0.001:
 		return
 	_roof_fade = move_toward(_roof_fade, want, delta * 3.0)

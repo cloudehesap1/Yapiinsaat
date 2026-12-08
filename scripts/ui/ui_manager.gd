@@ -1039,10 +1039,26 @@ func _update_tags(delta: float) -> void:
 				blockers.append(c.get_global_rect().grow(6))
 		if _bubble.visible:
 			blockers.append(_bubble.get_global_rect().grow(4))
+		if _waypoint.visible:
+			blockers.append(Rect2(_waypoint.position - Vector2(26, 26), Vector2(52, 72)))
+		# usta: ayaktan başa ekran dikdörtgeni
+		var feet := player.global_position
+		if not cam.is_position_behind(feet):
+			var f2 := cam.unproject_position(feet)
+			var h2 := cam.unproject_position(feet + Vector3(0, 1.85, 0))
+			var w2 := maxf(24.0, absf(f2.y - h2.y) * 0.32)
+			blockers.append(Rect2(Vector2(f2.x - w2, h2.y), Vector2(w2 * 2.0, f2.y - h2.y)))
+		var list: Array = []
 		for n in get_tree().get_nodes_in_group("world_tags"):
-			var tg := n as WorldTag
-			if tg == null or tg.text == "" or not tg.is_visible_in_tree():
+			var tg0 := n as WorldTag
+			if tg0 == null or tg0.text == "" or not tg0.is_visible_in_tree():
 				continue
+			var wp0 := tg0.global_position
+			list.append([Vector2(wp0.x - pp.x, wp0.z - pp.z).length(), tg0])
+		list.sort_custom(func(x, y): return x[0] < y[0])
+		var placed_r: Array[Rect2] = []
+		for e in list:
+			var tg: WorldTag = e[1]
 			var wp := tg.global_position
 			var d := Vector2(wp.x - pp.x, wp.z - pp.z).length()
 			var a := 1.0 - smoothstep(tg.max_dist - 4.0, tg.max_dist, d)
@@ -1068,6 +1084,13 @@ func _update_tags(delta: float) -> void:
 				if br.intersects(r):
 					a = 0.0
 					break
+			if a > 0.0:
+				for pr in placed_r:
+					if pr.intersects(r.grow(3)):
+						a = 0.0
+						break
+			if a > 0.0:
+				placed_r.append(r)
 			var cur: float = pc.get_meta("a")
 			cur = move_toward(cur, a, delta * 5.0)
 			pc.set_meta("a", cur)
@@ -1121,7 +1144,7 @@ func _update_waypoint() -> void:
 	if tgt == Vector3.INF or cam == null or _modal_open:
 		_waypoint.visible = false
 		return
-	var wp := tgt + Vector3(0, 1.9, 0)
+	var wp := tgt + Vector3(0, 2.6, 0)
 	var vs := get_viewport().get_visible_rect().size
 	var center := vs * 0.5
 	var behind := cam.is_position_behind(wp)

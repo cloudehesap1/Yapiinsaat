@@ -29,7 +29,7 @@ func _ready() -> void:
 	var post := Vis.wood_material(false)
 	Vis.cyl(self, 0.05, 0.06, 1.6, Vector3(1.6, 0.8, 0.3), post)
 	Vis.box(self, Vector3(0.9, 0.45, 0.05), Vector3(1.6, 1.5, 0.3), Vis.wood_material(true))
-	Vis.label(self, "TESLİM ALANI", Vector3(1.6, 1.85, 0.3))
+	Vis.label(self, "TESLİM ALANI", Vector3(1.6, 1.3, 0.3))
 
 
 func get_action(a: Actor) -> Dictionary:

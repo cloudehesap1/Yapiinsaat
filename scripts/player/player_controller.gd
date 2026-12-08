@@ -22,6 +22,8 @@ var _scan_t := 0.0
 var _turning := 0.0
 var world: Node = null
 var input_enabled := true
+var interior_cam := false        # evin içindeyken kamera dikleşir (duvar ustayı kapatmaz)
+var _interior_k := 0.0
 var _guide_tw: Tween
 
 
@@ -56,7 +58,7 @@ func _apply_cam() -> void:
 	cam_pitch = clampf(cam_pitch, -1.25, -0.08)
 	cam_dist = clampf(cam_dist, 2.8, 22.0)
 	_pivot.rotation = Vector3(0, cam_yaw, 0)
-	_spring.rotation = Vector3(cam_pitch, 0, 0)
+	_spring.rotation = Vector3(lerpf(cam_pitch, minf(cam_pitch, -1.05), smoothstep(0.0, 1.0, _interior_k)), 0, 0)
 	_spring.spring_length = cam_dist
 
 
@@ -211,6 +213,11 @@ func _feed_anim() -> void:
 func _update_camera(delta: float) -> void:
 	var target := global_position + Vector3(0, 1.45, 0)
 	_pivot.global_position = _pivot.global_position.lerp(target, 1.0 - exp(-10.0 * delta))
+	var want := 1.0 if interior_cam else 0.0
+	if absf(_interior_k - want) > 0.0001:
+		_interior_k = move_toward(_interior_k, want, delta * 1.8)
+		var k := smoothstep(0.0, 1.0, _interior_k)
+		_spring.rotation.x = lerpf(cam_pitch, minf(cam_pitch, -1.05), k)
 
 
 func _scan_targets() -> void:

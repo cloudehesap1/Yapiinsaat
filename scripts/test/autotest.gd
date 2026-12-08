@@ -441,7 +441,7 @@ func _phase1() -> void:
 		if int(sd["max"]) != 3 or (sd["costs"] as Array).size() != 3:
 			all3 = false
 	_log("Her geliştirme 3 seviye, gereksizler kaldırıldı", all3 and Game.skill_def("hizli_karistirma").is_empty() and Game.skill_def("yuk_arabasi").is_empty() and Game.SKILLS.size() == 18, "öğe=%d" % Game.SKILLS.size())
-	_log("Tekne bir kalıplık malzeme alır (Büyük Tekne olmadan)", Game.trough_cap() == 1, "")
+	_log("Tekne başta bir kalıplık, Büyük Tekne her seviyede +1", Game.trough_cap() == 1 + Game.skill("tekne"), "")
 	# --- İşçiler (makinelerden önce: tüm işi işçiler yapar)
 	Game.add_money(5000)
 	var tasks := ["su", "toprak", "camur", "kalip", "kurutma"]

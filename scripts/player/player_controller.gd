@@ -244,6 +244,9 @@ func _scan_targets() -> void:
 		var score := it.range_score(probe)
 		if act.get("enabled", false):
 			score -= 10.0
+			# elindekini bir yere koyan/teslim eden iş, aynı yükten daha fazla almaktan önce gelir
+			if str(act.get("id", "")) in ["place", "put_down", "deliver", "load", "load_cart", "pour", "add_water", "add_soil", "add_straw", "unload"]:
+				score -= 2.0
 		if score < best_score:
 			best_score = score
 			best = it

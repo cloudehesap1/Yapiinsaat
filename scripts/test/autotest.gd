@@ -92,17 +92,29 @@ func _hist_since(m: int) -> String:
 	return ",".join(out)
 
 
-## Kurutma rafları katı olduğu için düz çizgi rafları kesiyorsa yanından dolaş
+## Katı nesneler (kurutma rafları, tekne, kuyu) düz çizgiyi kesiyorsa yanından dolaş
 func _walk_to(target: Vector3, mag := 1.0, stop := 0.9, timeout := 25.0) -> bool:
+	var rects: Array = []
 	var yd: DryingYard = world.get("yard")
 	if yd != null:
-		var c := yd.global_position
-		var hx := DryingYard.COLS * DryingYard.DX * 0.5 + 0.75
-		var hz := yd.rows * DryingYard.DZ * 0.5 + 0.75
+		rects.append([yd.global_position, DryingYard.COLS * DryingYard.DX * 0.5 + 0.75, yd.rows * DryingYard.DZ * 0.5 + 0.75])
+	var trr: Node3D = world.get("mud_pit")
+	if trr != null:
+		rects.append([trr.global_position, 1.75, 1.75])
+	var wl: Node3D = world.get("well")
+	if wl != null:
+		rects.append([wl.global_position, 1.45, 1.45])
+	for rc in rects:
+		var c: Vector3 = rc[0]
+		var hx: float = rc[1]
+		var hz: float = rc[2]
 		var a := p.global_position
+		# hedef nesnenin kendisiyse (yanına gidiliyorsa) dolaşma
+		if absf(target.x - c.x) < hx and absf(target.z - c.z) < hz:
+			continue
 		var hit := false
-		for i in range(1, 20):
-			var q := a.lerp(target, float(i) / 20.0)
+		for i in range(1, 24):
+			var q := a.lerp(target, float(i) / 24.0)
 			if absf(q.x - c.x) < hx and absf(q.z - c.z) < hz:
 				hit = true
 				break

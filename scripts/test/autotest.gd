@@ -707,16 +707,16 @@ func _phase2() -> void:
 	var tt := 0.0
 	var mid_shot := false
 	var lintel_ok := false
-	while not site.complete and tt < 120.0:
+	while not site.complete and tt < 260.0:
 		await _wait(0.2)
 		tt += 0.2
-		if not mid_shot and site.current_row() >= 9:
+		if not mid_shot and site.current_row() >= 11:
 			mid_shot = true
 			Engine.time_scale = 1.0
 			await _wait(0.3)
 			lintel_ok = true
 			for l in site._lintels:
-				if int(l[0]) <= 8 and not (l[1] as Node3D).visible:
+				if int(l[0]) <= 10 and not (l[1] as Node3D).visible:
 					lintel_ok = false
 			await _shot("house_walls")
 			Engine.time_scale = 4.0
@@ -734,7 +734,8 @@ func _phase2() -> void:
 	_log("Ödül verilen kerpiç = toplam", Game.rewarded_count(0) == site.total(), "")
 	_log("Çatı, kapı ve pencereler kuruldu", site._roof != null, "")
 	var ui0: UIManager = world.get("ui")
-	_log("Sonuç kartı açıldı", ui0._done_panel.visible, "")
+	_log("Ev bitince oyun biter: bitiş ekranı (Ana Menü / Yeni Oyun)", ui0._done_panel.visible and not ui0._hud.visible, "")
+	_log("Ev iki katı büyük (~2× kerpiç)", site.total() >= 700, "kerpiç=%d" % site.total())
 	await _shot("completed_panel")
 	if ui0.is_modal_open():
 		ui0._close(ui0._done_panel)

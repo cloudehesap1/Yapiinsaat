@@ -1438,8 +1438,12 @@ func open_pause() -> void:
 
 # --- ev tamamlandı
 func _build_done() -> void:
-	var r := _modal("Tebrikler, Usta!", 760, 500)
+	var r := _modal("OYUN BİTTİ — Tebrikler, Usta!", 820, 560)
 	_done_panel = r[0]
+	# oyun bittiği için kapatma yok: yalnız ana menü ya da yeni oyun
+	for ch in (r[2] as HBoxContainer).get_children():
+		if ch is Button:
+			(ch as Button).visible = false
 	var vb: VBoxContainer = r[1]
 	_done_box = VBoxContainer.new()
 	_done_box.add_theme_constant_override("separation", 9)
@@ -1450,16 +1454,19 @@ func _build_done() -> void:
 	hb.add_theme_constant_override("separation", 14)
 	vb.add_child(hb)
 	var to_menu := func(): world.call("return_to_menu")
-	var cont := func(): _close(_done_panel)
+	var again := func():
+		_close(_done_panel)
+		world.call("start_new_game")
 	UITheme.button(hb, "Ana Menü", to_menu, Vector2(200, 58))
-	UITheme.button(hb, "Devam Et", cont, Vector2(200, 58))
+	UITheme.button(hb, "Yeni Oyun", again, Vector2(220, 58))
 
 
 func show_completed(title: String, bonus: int, xp_gain: int, _next_title: String, bricks := 0) -> void:
+	set_hud_visible(false)
 	for c in _done_box.get_children():
 		c.queue_free()
 	UITheme.label(_done_box, "%s tamamlandı" % title, 26, UITheme.GOLD, "title")
-	var sub := UITheme.label(_done_box, "Dört duvar sıra sıra yükseldi; lentolar, kapı, pencereler ve toprak dam yerinde.", 16, UITheme.TEXT_DIM)
+	var sub := UITheme.label(_done_box, "Çamurdan başlayıp kendi evini ördün: dört duvar, kapı, sekiz pencere ve toprak dam yerinde. Oyunu bitirdin!", 16, UITheme.TEXT_DIM)
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var sec := int(Game.stats.get("play_time", 0.0))
 	var rows := [
@@ -1467,6 +1474,7 @@ func show_completed(title: String, bonus: int, xp_gain: int, _next_title: String
 		["Kerpiçlerden kazanılan", "+%d akçe" % bricks],
 		["Tamamlama bonusu", "+%d akçe" % bonus],
 		["Tecrübe", "+%d TP  ·  Usta seviyesi %d" % [xp_gain, Game.level()]],
+		["Usta seviyesi · işçi", "%d  ·  %d işçi" % [Game.level(), Game.workers.size()]],
 		["Toplam süre", "%d sa %02d dk" % [sec / 3600, (sec / 60) % 60] if sec >= 3600 else "%d dk %02d sn" % [sec / 60, sec % 60]],
 	]
 	for rw in rows:
@@ -1475,8 +1483,6 @@ func show_completed(title: String, bonus: int, xp_gain: int, _next_title: String
 		var a2 := UITheme.label(h, str(rw[0]), 19, UITheme.TEXT_DIM)
 		a2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UITheme.label(h, str(rw[1]), 19, UITheme.TEXT, "semi")
-	var nt := UITheme.label(_done_box, "Yakında: çalışan ustalar ve yeni yapılar.", 17, UITheme.OK, "medium")
-	nt.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_open(_done_panel)
 
 

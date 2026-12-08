@@ -14,10 +14,10 @@ const PROJECT_COUNT := 1
 ## Sıra aralıklarına göre inşaat evreleri (HUD'da gösterilir)
 const STAGES := [
 	[0, "Temel sıraları"],
-	[2, "Duvarlar yükseliyor"],
-	[4, "Pencere sıraları"],
-	[8, "Lentolar ve üst sıralar"],
-	[10, "Çatı hizası"],
+	[3, "Duvarlar yükseliyor"],
+	[5, "Pencere sıraları"],
+	[10, "Lentolar ve üst sıralar"],
+	[13, "Çatı hizası"],
 ]
 
 var id := 0
@@ -222,20 +222,23 @@ static func make(_i: int = 0) -> ConstructionBlueprint:
 	var b := ConstructionBlueprint.new()
 	b.id = 0
 	b.title = "Kerpiç Ev"
-	b.desc = "Dört duvarlı, kapısı ve pencereleri olan tek odalı kerpiç ev."
-	b.plot = Vector3(0, 0, -12.5)
-	b.wx_u = 22
-	b.wz_u = 16
+	b.desc = "Dört duvarlı, geniş kapılı ve sekiz pencereli büyük kerpiç ev."
+	b.plot = Vector3(0, 0, -12.6)
+	# eskisinin iki katı: 8.5 × 6.5 m taban, 3 m duvar (≈ 2 kat kerpiç)
+	b.wx_u = 34
+	b.wz_u = 26
 	b.openings = [
-		["front", 9, 13, 0, 10],    # kapı
-		["front", 3, 7, 4, 8],      # ön pencereler
-		["front", 15, 19, 4, 8],
-		["back", 4, 8, 4, 8],
-		["back", 14, 18, 4, 8],
-		["left", 6, 10, 4, 8],
-		["right", 6, 10, 4, 8],
+		["front", 15, 19, 0, 11],   # kapı
+		["front", 4, 8, 5, 9],      # ön pencereler
+		["front", 26, 30, 5, 9],
+		["back", 6, 10, 5, 9],
+		["back", 24, 28, 5, 9],
+		["left", 5, 9, 5, 9],
+		["left", 17, 21, 5, 9],
+		["right", 5, 9, 5, 9],
+		["right", 17, 21, 5, 9],
 	]
-	b.rect_walls(0, 0, b.wx_u, b.wz_u, 0, 12)
+	b.rect_walls(0, 0, b.wx_u, b.wz_u, 0, 15)
 	b.finalize()
 	var n := b.brick_count()
 	# Tamamlama bonusu: tuğla başına kazanılan 1 akçenin üstüne eklenir

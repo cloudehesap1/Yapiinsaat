@@ -294,7 +294,7 @@ func _on_site_completed(site: ConstructionSite) -> void:
 
 
 ## Evre bonusu: her evre bir kez (kayıtta tutulur), ekranda evre başlığı
-const STAGE_BONUS := [0, 10, 15, 20, 25]
+const STAGE_BONUS := [0, 15, 25, 35, 45]
 var stage_bonus: Array = STAGE_BONUS
 
 
@@ -345,6 +345,9 @@ func _on_project_completed(index: int, reward: int, xp_gain: int) -> void:
 		player.camera.make_current()
 		player.input_enabled = true
 		ui.set_hud_visible(true)
+		Game.stats["final_bonus"] = reward
+		Game.stats["final_xp"] = xp_gain
+		Game.save_game()
 		ui.show_completed(site.bp.title, reward, xp_gain, "", site.total())
 	get_tree().create_timer(7.0).timeout.connect(finish)
 
@@ -593,7 +596,8 @@ func start_play() -> void:
 		if asite != null:
 			Game.toast.emit("Kaldığın yerden devam — %s · %%%d" % [asite.bp.title, int(asite.progress() * 100.0)])
 		else:
-			Game.toast.emit("Kerpiç evin tamamlandı — serbest çalışma")
+			# ev bitti: oyun sona erdi, bitiş ekranı
+			ui.show_completed("Kerpiç Ev", int(Game.stats.get("final_bonus", 0)), int(Game.stats.get("final_xp", 0)), "", int(Game.stats.get("bricks_placed", 0)))
 	Game.save_game()
 
 

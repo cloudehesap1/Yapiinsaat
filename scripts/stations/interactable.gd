@@ -1,6 +1,6 @@
 class_name Interactable
 extends Node3D
-## Etkileşim noktası tabanı. Oyuncu ve işçiler aynı arayüzü kullanır.
+## Etkileşim noktası tabanı.
 
 var radius := 1.6
 var title := ""

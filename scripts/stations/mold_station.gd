@@ -100,7 +100,7 @@ func _apply_visual() -> void:
 
 func get_action(a: Actor) -> Dictionary:
 	if reserved_by != null and reserved_by != a:
-		return {"id": "", "label": "Kalıp", "enabled": false, "reason": "Bir işçi bu kalıpta çalışıyor"}
+		return {"id": "", "label": "Kalıp", "enabled": false, "reason": "Bu kalıp şu an kullanılıyor"}
 	if a.cart != null:
 		return {"id": "", "label": "Kalıp", "enabled": false, "reason": "Arabayla kalıpta çalışılmaz"}
 	match state:

@@ -330,7 +330,7 @@ func _compute_objective() -> void:
 					t = "Kuruyan tuğlaları topla"
 					target = yard.global_position
 				elif site.remaining_need(0) <= 0 and site.remaining_need(1) <= 0:
-					t = "Malzeme tamam — ustalar tuğlaları yerine diziyor"
+					t = "Malzeme tamam — tuğlalar plandaki yerlerine diziliyor"
 					target = site.global_position
 				else:
 					t = "Çamur haznesinden çamur al"

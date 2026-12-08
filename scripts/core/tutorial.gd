@@ -150,7 +150,7 @@ func _done(s: int) -> bool:
 		5:
 			return placed > 0
 		6:
-			return Game.money >= 1 and (_skills_opened or _t > 9.0)
+			return Game.money >= 1 and (_skills_opened or _t > 20.0)
 	return false
 
 

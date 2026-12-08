@@ -238,7 +238,7 @@ func _build_hud() -> void:
 	_reset_joystick()
 	# --- bildirim ve görev bandı
 	_toast_lbl = UITheme.label(_hud, "", 22, Color(1, 0.95, 0.8), "semi")
-	_anchor(_toast_lbl, 0.5, 0, -380, 108, 760, 40)
+	_anchor(_toast_lbl, 0.5, 0, -380, 214, 760, 40)
 	_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_banner = PanelContainer.new()

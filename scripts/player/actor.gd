@@ -1,6 +1,6 @@
 class_name Actor
 extends CharacterBody3D
-## Oyuncu ve işçilerin ortak tabanı: Mixamo karakteri, animasyon denetleyicisi,
+## Oyuncu karakterinin tabanı: Mixamo karakteri, animasyon denetleyicisi,
 ## elde taşınan yük ve el arabası.
 
 signal action_done(anim_name: String, completed: bool)

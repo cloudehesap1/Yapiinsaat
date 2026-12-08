@@ -247,7 +247,7 @@ func do_action(a: Actor, id: String) -> void:
 			a.start_action("pick_up_brick", 0.45, commit3)
 
 
-## Yaş tuğlaları elden yuvalara uçurarak diz (oyuncu ve işçi ortak)
+## Yaş tuğlaları elden yuvalara uçurarak diz (oyuncu ve otomasyon ortak)
 func place_wet_from(from: Vector3, target: Array[int], n: int) -> void:
 	var m := Vis.brick_material(false, 0.0)
 	for j in range(mini(n, target.size())):

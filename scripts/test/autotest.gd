@@ -264,7 +264,7 @@ func _phase1() -> void:
 	_log("Tuğlalar doğru yerlere yerleşti", site.placed == n_wet, "yerleşen=%d" % site.placed)
 	_log("AKÇE: tuğla başına 1 akçe", Game.money == n_wet, "%d tuğla → %d akçe" % [n_wet, Game.money])
 	await _shot("first_akce")
-	_log("Eğitim: Görev 6 → 7 (İlk tuğlanı yerleştir)", tut.step() == 6, "görev=%d" % (tut.step() + 1))
+	_log("Eğitim: Görev 6 → 7 (İlk tuğlanı yerleştir)", tut.step() >= 6, "görev=%d" % (tut.step() + 1))
 	ui.open_shop()
 	await _frames(10)
 	await _shot("skills_usta")

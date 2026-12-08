@@ -55,8 +55,18 @@ func _ready() -> void:
 	_col.position = Vector2(78, 56)
 	_col.add_theme_constant_override("separation", 12)
 	_root.add_child(_col)
-	UITheme.label(_col, "KERPİÇ USTASININ YOLCULUĞU", 15, Color(0.88, 0.72, 0.46), "caps")
-	var title := UITheme.label(_col, "BRICKFORGE", 78, Color(0.98, 0.93, 0.83), "display")
+	if ResourceLoader.exists("res://assets/ui/logo.png"):
+		# oyun içinden alınmış görüntüyle yapılan logo
+		var lg := TextureRect.new()
+		lg.texture = load("res://assets/ui/logo.png")
+		lg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		lg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+		lg.custom_minimum_size = Vector2(600, 130)
+		lg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_col.add_child(lg)
+	else:
+		UITheme.label(_col, "KERPİÇ USTASININ YOLCULUĞU", 15, Color(0.88, 0.72, 0.46), "caps")
+		UITheme.label(_col, "BRICKFORGE", 78, Color(0.98, 0.93, 0.83), "display")
 	var line := ColorRect.new()
 	line.color = Color(0.85, 0.66, 0.38, 0.8)
 	line.custom_minimum_size = Vector2(360, 2)

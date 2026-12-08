@@ -198,6 +198,7 @@ func _phase1() -> void:
 	await _wait(0.45)
 	_log("Menüde usta tekneye su döküyor", p.rig.anim_player.current_animation == "pour_mud" and ms._bucket.visible, "")
 	await _shot("menu_water")
+	await _hero_menu_shots()
 	ui.open_shop()
 	await _wait(0.5)
 	await _shot("menu_upgrades")
@@ -674,6 +675,53 @@ func _visible_station_tags(ui: UIManager) -> int:
 	return n
 
 
+## Menü sahnesinde (usta teknede çamur karıyor) yakın plan, sıcak ışıklı çekimler
+func _hero_menu_shots() -> void:
+	if not shots:
+		return
+	var menu: Control = world.get("menu")
+	menu.visible = false
+	var sun := get_tree().root.find_child("Sun", true, false) as DirectionalLight3D
+	var s_rot := sun.rotation_degrees
+	var s_col := sun.light_color
+	var s_en := sun.light_energy
+	sun.rotation_degrees = Vector3(-24, -70, 0)
+	sun.light_color = Color(1.0, 0.82, 0.6)
+	sun.light_energy = 1.5
+	var cam := Camera3D.new()
+	world.add_child(cam)
+	var o := p.global_position
+	var fwd := -p.global_transform.basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var right := fwd.cross(Vector3.UP).normalized()
+	var sets := [
+		[fwd * 2.3 + right * 0.8 + Vector3(0, 1.55, 0), Vector3(0, 1.25, 0), 40.0],
+		[fwd * 2.0 - right * 1.1 + Vector3(0, 0.95, 0), Vector3(0, 1.35, 0), 46.0],
+		[fwd * 3.2 + right * 1.9 + Vector3(0, 2.1, 0), Vector3(0, 0.9, 0), 44.0],
+		[-fwd * 0.4 + right * 2.4 + Vector3(0, 1.4, 0), Vector3(0, 1.2, 0) + fwd * 0.4, 42.0],
+	]
+	var k := 0
+	for st in sets:
+		cam.fov = float(st[2])
+		cam.global_position = o + (st[0] as Vector3)
+		cam.look_at(o + (st[1] as Vector3), Vector3.UP)
+		cam.make_current()
+		for rep in range(2):
+			await _wait(0.7)
+			await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			if img != null:
+				img.save_png("%s/hero_menu_%d_%d.png" % [SHOT_DIR, k, rep])
+		k += 1
+	cam.queue_free()
+	(world.get("menu_cam") as Camera3D).make_current()
+	sun.rotation_degrees = s_rot
+	sun.light_color = s_col
+	sun.light_energy = s_en
+	menu.visible = true
+
+
 ## Logo ve uygulama simgesi için oyun içinden "kahraman" çekimleri (PNG)
 func _hero_shots(site: ConstructionSite) -> void:
 	if not shots:
@@ -691,7 +739,7 @@ func _hero_shots(site: ConstructionSite) -> void:
 	p.input_enabled = false
 	p.facing_yaw = PI - 0.35
 	p.rotation.y = p.facing_yaw
-	p.inv.set_load(BrickInventory.Kind.DRY, 6)
+	p.inv.clear()
 	await _wait(1.2)
 	var cam := Camera3D.new()
 	world.add_child(cam)

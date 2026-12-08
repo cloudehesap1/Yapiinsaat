@@ -206,7 +206,7 @@ static func brick_mesh() -> ArrayMesh:
 const WOOD_SHADER := """
 shader_type spatial;
 uniform sampler2D noise_a : repeat_enable, filter_linear_mipmap;
-uniform vec3 c1 : source_color = vec3(0.44, 0.34, 0.24);
+uniform vec3 c1 : source_color = vec3(0.48, 0.37, 0.26);
 uniform vec3 c2 : source_color = vec3(0.25, 0.18, 0.12);
 uniform float grain_scale = 1.0;
 varying vec3 lp;
@@ -226,11 +226,9 @@ void fragment() {
 	// yıpranmış, güneşte grileşmiş ahşap; ince çatlak çizgileri
 	float wn = texture(noise_a, uv * 0.07 + 3.1).r;
 	c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.05, 1.0, 0.92), smoothstep(0.45, 0.8, wn) * 0.35);
-	float crack = 1.0 - smoothstep(0.0, 0.02, abs(fract(g * 23.0) - 0.5) - 0.47);
-	c *= 1.0 - crack * 0.35;
 	ALBEDO = c;
-	ROUGHNESS = 0.88;
-	NORMAL_MAP = normalize(vec3((rings - 0.5) * 0.5, crack * -0.6, 1.0)) * 0.5 + 0.5;
+	ROUGHNESS = 0.9;
+	SPECULAR = 0.25;
 }
 """
 

@@ -1,0 +1,408 @@
+class_name Vis
+extends RefCounted
+## Ortak görsel kaynaklar: prosedürel dokular, malzemeler, pahlı (bevel) tuğla mesh'i.
+
+const U := 0.25          # inşaat birimi (tuğla genişliği)
+const BRICK_L := 0.5
+const BRICK_W := 0.25
+const BRICK_H := 0.2
+const GAP := 0.018       # harç derzi
+
+static var _cache := {}
+
+
+static func noise_tex(seed_: int, freq: float, size: int = 256, octaves: int = 4) -> Texture2D:
+	var key := "noise_%d_%s_%d_%d" % [seed_, str(freq), size, octaves]
+	if _cache.has(key):
+		return _cache[key]
+	var n := FastNoiseLite.new()
+	n.seed = seed_
+	n.frequency = freq
+	n.fractal_octaves = octaves
+	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	var img: Image = n.get_seamless_image(size, size)
+	img.generate_mipmaps()
+	var t := ImageTexture.create_from_image(img)
+	_cache[key] = t
+	return t
+
+
+static func mat(color: Color, rough := 0.85, metal := 0.0) -> StandardMaterial3D:
+	var key := "mat_%s_%s_%s" % [color.to_html(), str(rough), str(metal)]
+	if _cache.has(key):
+		return _cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.roughness = rough
+	m.metallic = metal
+	_cache[key] = m
+	return m
+
+
+static func _shader_mat(key: String, code: String, params: Dictionary) -> ShaderMaterial:
+	if _cache.has(key):
+		return _cache[key]
+	var sh := Shader.new()
+	sh.code = code
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	for k in params.keys():
+		m.set_shader_parameter(k, params[k])
+	_cache[key] = m
+	return m
+
+
+# ------------------------------------------------------------------ tuğla
+const BRICK_SHADER := """
+shader_type spatial;
+render_mode cull_back;
+uniform sampler2D noise_a : repeat_enable, filter_linear_mipmap;
+uniform sampler2D noise_b : repeat_enable, filter_linear_mipmap;
+uniform vec3 dry_color : source_color = vec3(0.76, 0.60, 0.42);
+uniform vec3 wet_color : source_color = vec3(0.31, 0.21, 0.14);
+uniform float dryness = 1.0;
+uniform bool use_instance = false;
+uniform float stone = 0.0;
+varying float v_dry;
+varying vec3 v_tint;
+varying vec3 v_lp;
+void vertex() {
+	v_dry = use_instance ? INSTANCE_CUSTOM.x : dryness;
+	v_tint = COLOR.rgb;
+	v_lp = VERTEX;
+}
+void fragment() {
+	vec2 uv = UV;
+	float n1 = texture(noise_a, uv * 0.8).r;
+	float n2 = texture(noise_b, uv * 3.1 + vec2(0.37, 0.11)).r;
+	float n3 = texture(noise_a, uv * 9.0 + vec2(0.7, 0.2)).r;
+	float d = smoothstep(0.0, 1.0, v_dry);
+	// kenarlar önce kurur
+	float edge = clamp((abs(v_lp.x) / 0.25 + abs(v_lp.z) / 0.125) * 0.5, 0.0, 1.0);
+	d = clamp(d + (edge - 0.5) * 0.35 * (1.0 - abs(d * 2.0 - 1.0)), 0.0, 1.0);
+	vec3 dc = dry_color * (0.82 + 0.32 * n1) * (0.92 + 0.12 * n3) * v_tint;
+	float straw = smoothstep(0.78, 0.86, n2) * (1.0 - stone);
+	dc = mix(dc, dc * 1.28 + vec3(0.06, 0.05, 0.0), straw * 0.6);
+	vec3 wc = wet_color * (0.85 + 0.25 * n2);
+	vec3 sc = vec3(0.56, 0.54, 0.50) * (0.75 + 0.4 * n1) * (0.9 + 0.15 * n3) * v_tint;
+	vec3 c = mix(wc, dc, d);
+	c = mix(c, sc, stone);
+	ALBEDO = c;
+	ROUGHNESS = mix(mix(0.28, 0.93, d), 0.8, stone);
+	SPECULAR = mix(0.65, 0.3, d);
+	NORMAL_MAP = normalize(vec3((n3 - 0.5) * 0.6, (n2 - 0.5) * 0.6, 1.0)) * 0.5 + 0.5;
+	NORMAL_MAP_DEPTH = 0.6;
+}
+"""
+
+
+static func brick_material(instanced: bool, dryness := 1.0, stone := false) -> ShaderMaterial:
+	var key := "brick_%s_%s_%s" % [str(instanced), str(dryness), str(stone)]
+	return _shader_mat(key, BRICK_SHADER, {
+		"noise_a": noise_tex(11, 0.02),
+		"noise_b": noise_tex(23, 0.05),
+		"dryness": dryness,
+		"use_instance": instanced,
+		"stone": 1.0 if stone else 0.0,
+	})
+
+
+static func brick_material_unique(dryness: float) -> ShaderMaterial:
+	var m: ShaderMaterial = brick_material(false, 1.0).duplicate()
+	m.set_shader_parameter("dryness", dryness)
+	return m
+
+
+const GHOST_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_back, depth_draw_never, blend_mix;
+uniform float row_y0 = 0.0;
+uniform float row_y1 = 0.2;
+uniform float base_alpha = 0.10;
+uniform vec4 tint : source_color = vec4(0.95, 0.85, 0.55, 1.0);
+varying float wy;
+void vertex() {
+	wy = (MODEL_MATRIX * vec4(VERTEX, 1.0)).y;
+}
+void fragment() {
+	float inrow = step(row_y0 - 0.01, wy) * step(wy, row_y1 + 0.01);
+	float pulse = 0.5 + 0.5 * sin(TIME * 4.0);
+	ALBEDO = mix(tint.rgb, vec3(1.0, 0.95, 0.7), inrow * 0.5);
+	ALPHA = base_alpha + inrow * (0.22 + 0.16 * pulse);
+}
+"""
+
+
+static func ghost_material() -> ShaderMaterial:
+	var m: ShaderMaterial = _shader_mat("ghost", GHOST_SHADER, {}).duplicate()
+	return m
+
+
+## Pahlı kutu: her eksende [-h, -h+r, h-r, h] ızgarası; köşeler küre üzerine itilir.
+static func beveled_box(size: Vector3, r: float) -> ArrayMesh:
+	var key := "bbox_%s_%s" % [str(size), str(r)]
+	if _cache.has(key):
+		return _cache[key]
+	var h := size * 0.5
+	r = minf(r, minf(h.x, minf(h.y, h.z)) * 0.9)
+	var inner := h - Vector3(r, r, r)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# 6 yüz: (normal ekseni, u ekseni, v ekseni)
+	var faces := [
+		[Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)],
+		[Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)],
+		[Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)],
+		[Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)],
+		[Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)],
+		[Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0)],
+	]
+	for f in faces:
+		var n: Vector3 = f[0]
+		var ua: Vector3 = f[1]
+		var va: Vector3 = f[2]
+		var hn := absf(h.dot(n))
+		var hu := absf(h.dot(ua))
+		var hv := absf(h.dot(va))
+		var us := [-hu, -hu + r, hu - r, hu]
+		var vs := [-hv, -hv + r, hv - r, hv]
+		var grid := []
+		for j in range(4):
+			var row := []
+			for i in range(4):
+				var p: Vector3 = n * hn + ua * float(us[i]) + va * float(vs[j])
+				var c := Vector3(clampf(p.x, -inner.x, inner.x), clampf(p.y, -inner.y, inner.y), clampf(p.z, -inner.z, inner.z))
+				var d := p - c
+				var nn := n
+				var pos := p
+				if d.length() > 0.00001:
+					nn = d.normalized()
+					pos = c + nn * r
+				var uv := Vector2(pos.dot(ua) / BRICK_L + 0.5, pos.dot(va) / BRICK_L + 0.5) + Vector2(n.x * 0.31 + n.z * 0.17, n.y * 0.23)
+				row.append([pos, nn, uv])
+			grid.append(row)
+		for j in range(3):
+			for i in range(3):
+				var a: Array = grid[j][i]
+				var b: Array = grid[j][i + 1]
+				var c2: Array = grid[j + 1][i + 1]
+				var d2: Array = grid[j + 1][i]
+				for v in [a, c2, b, a, d2, c2]:
+					st.set_normal(v[1])
+					st.set_uv(v[2])
+					st.add_vertex(v[0])
+	st.index()
+	st.generate_tangents()
+	var mesh := st.commit()
+	_cache[key] = mesh
+	return mesh
+
+
+static func brick_mesh() -> ArrayMesh:
+	return beveled_box(Vector3(BRICK_L - GAP, BRICK_H - GAP, BRICK_W - GAP), 0.022)
+
+
+# ------------------------------------------------------------------ ahşap / çamur / zemin
+const WOOD_SHADER := """
+shader_type spatial;
+uniform sampler2D noise_a : repeat_enable, filter_linear_mipmap;
+uniform vec3 c1 : source_color = vec3(0.47, 0.33, 0.20);
+uniform vec3 c2 : source_color = vec3(0.30, 0.20, 0.12);
+uniform float grain_scale = 1.0;
+varying vec3 lp;
+varying vec3 ln;
+void vertex() { lp = VERTEX; ln = abs(NORMAL); }
+void fragment() {
+	// en uzun eksen boyunca damar
+	vec2 uv;
+	if (ln.x > 0.5) uv = vec2(lp.z * 9.0, lp.y * 0.6);
+	else if (ln.y > 0.5) uv = vec2(lp.z * 9.0, lp.x * 0.6);
+	else uv = vec2(lp.y * 9.0, lp.x * 0.6);
+	uv *= grain_scale;
+	float g = texture(noise_a, vec2(uv.x * 0.12, uv.y * 0.04)).r;
+	float rings = sin(g * 40.0) * 0.5 + 0.5;
+	float n = texture(noise_a, uv * 0.3).r;
+	vec3 c = mix(c2, c1, rings * 0.7 + n * 0.3);
+	ALBEDO = c;
+	ROUGHNESS = 0.8;
+}
+"""
+
+
+static func wood_material(light := false) -> ShaderMaterial:
+	var key := "wood_%s" % str(light)
+	var p := {"noise_a": noise_tex(5, 0.03)}
+	if light:
+		p["c1"] = Color(0.62, 0.48, 0.32)
+		p["c2"] = Color(0.44, 0.32, 0.20)
+	return _shader_mat(key, WOOD_SHADER, p)
+
+
+const MUD_SHADER := """
+shader_type spatial;
+uniform sampler2D noise_a : repeat_enable, filter_linear_mipmap;
+uniform sampler2D noise_b : repeat_enable, filter_linear_mipmap;
+uniform vec3 c1 : source_color = vec3(0.30, 0.20, 0.13);
+uniform vec3 c2 : source_color = vec3(0.20, 0.13, 0.08);
+varying vec3 wp;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec2 p = wp.xz;
+	float n = texture(noise_a, p * 0.35 + vec2(TIME * 0.004, 0.0)).r;
+	float m = texture(noise_b, p * 1.4).r;
+	ALBEDO = mix(c2, c1, n) * (0.85 + 0.3 * m);
+	ROUGHNESS = 0.18 + 0.35 * m;
+	SPECULAR = 0.7;
+	NORMAL_MAP = normalize(vec3((n - 0.5) * 1.2, (m - 0.5) * 1.2, 1.0)) * 0.5 + 0.5;
+}
+"""
+
+
+static func mud_material() -> ShaderMaterial:
+	return _shader_mat("mud", MUD_SHADER, {"noise_a": noise_tex(3, 0.02), "noise_b": noise_tex(8, 0.06)})
+
+
+const GROUND_SHADER := """
+shader_type spatial;
+uniform sampler2D noise_a : repeat_enable, filter_linear_mipmap;
+uniform sampler2D noise_b : repeat_enable, filter_linear_mipmap;
+uniform vec3 sand1 : source_color = vec3(0.83, 0.70, 0.52);
+uniform vec3 sand2 : source_color = vec3(0.72, 0.58, 0.40);
+uniform vec3 dirt : source_color = vec3(0.56, 0.44, 0.32);
+uniform vec4 zones[16];
+uniform int zone_count = 0;
+varying vec3 wp;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec2 p = wp.xz;
+	float n1 = texture(noise_a, p * 0.012).r;
+	float n2 = texture(noise_b, p * 0.09).r;
+	float n3 = texture(noise_a, p * 0.9).r;
+	float n4 = texture(noise_b, p * 3.1).r;
+	vec3 c = mix(sand1, sand2, smoothstep(0.3, 0.75, n1));
+	c *= 0.88 + 0.2 * n2;
+	c *= 0.94 + 0.1 * n3;
+	float work = 0.0;
+	for (int i = 0; i < 16; i++) {
+		if (i >= zone_count) break;
+		vec4 z = zones[i];
+		float d = length(p - z.xy) / z.z;
+		work = max(work, (1.0 - smoothstep(0.55, 1.0 + n2 * 0.35, d)) * z.w);
+	}
+	c = mix(c, dirt * (0.85 + 0.25 * n3), work);
+	// küçük çakıllar
+	float peb = smoothstep(0.8, 0.84, n4) * (0.4 + work * 0.6);
+	c = mix(c, c * 0.72, peb);
+	ALBEDO = c;
+	ROUGHNESS = 0.96;
+	NORMAL_MAP = normalize(vec3((n3 - 0.5) * 0.7, (n4 - 0.5) * 0.7, 1.0)) * 0.5 + 0.5;
+}
+"""
+
+
+static func ground_material() -> ShaderMaterial:
+	return _shader_mat("ground", GROUND_SHADER, {"noise_a": noise_tex(1, 0.01, 512), "noise_b": noise_tex(2, 0.04, 256)})
+
+
+const BELT_SHADER := """
+shader_type spatial;
+uniform float speed = 1.0;
+varying vec3 lp;
+void vertex() { lp = VERTEX; }
+void fragment() {
+	float s = fract(lp.z * 4.0 + TIME * speed * 4.0);
+	float ridge = smoothstep(0.0, 0.12, s) * (1.0 - smoothstep(0.12, 0.24, s));
+	ALBEDO = vec3(0.16, 0.14, 0.12) + ridge * 0.08;
+	ROUGHNESS = 0.7;
+}
+"""
+
+
+static func belt_material() -> ShaderMaterial:
+	return _shader_mat("belt", BELT_SHADER, {})
+
+
+static func straw_material() -> StandardMaterial3D:
+	if _cache.has("straw"):
+		return _cache["straw"]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.86, 0.74, 0.46)
+	m.albedo_texture = noise_tex(31, 0.08, 128, 2)
+	m.uv1_scale = Vector3(1.0, 6.0, 1.0)
+	m.roughness = 1.0
+	_cache["straw"] = m
+	return m
+
+
+# ------------------------------------------------------------------ kısayollar
+static func box(parent: Node, size: Vector3, pos: Vector3, material: Material, rot := Vector3.ZERO, shadow := true) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	mi.material_override = material
+	mi.position = pos
+	mi.rotation = rot
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+static func cyl(parent: Node, r_top: float, r_bot: float, h: float, pos: Vector3, material: Material, rot := Vector3.ZERO, seg := 10) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r_top
+	cm.bottom_radius = r_bot
+	cm.height = h
+	cm.radial_segments = seg
+	cm.rings = 1
+	mi.mesh = cm
+	mi.material_override = material
+	mi.position = pos
+	mi.rotation = rot
+	parent.add_child(mi)
+	return mi
+
+
+static func sphere(parent: Node, r: float, pos: Vector3, material: Material, scale := Vector3.ONE, seg := 12) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = r
+	sm.height = r * 2.0
+	sm.radial_segments = seg
+	sm.rings = maxi(4, seg / 2)
+	mi.mesh = sm
+	mi.material_override = material
+	mi.position = pos
+	mi.scale = scale
+	parent.add_child(mi)
+	return mi
+
+
+static func label(parent: Node, text: String, pos: Vector3, size := 48, color := Color(1, 0.95, 0.85)) -> Label3D:
+	var l := Label3D.new()
+	l.text = text
+	l.position = pos
+	l.font_size = size
+	l.pixel_size = 0.006
+	l.modulate = color
+	l.outline_size = 10
+	l.outline_modulate = Color(0.12, 0.08, 0.05, 0.9)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = false
+	l.double_sided = true
+	parent.add_child(l)
+	return l
+
+
+static func static_box(parent: Node, size: Vector3, pos: Vector3, rot_y := 0.0) -> StaticBody3D:
+	var sb := StaticBody3D.new()
+	sb.position = pos
+	sb.rotation.y = rot_y
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = size
+	cs.shape = bs
+	sb.add_child(cs)
+	parent.add_child(sb)
+	return sb

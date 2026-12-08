@@ -1,0 +1,174 @@
+name: Test ve APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.3"
+  GODOT_URL: https://github.com/godotengine/godot/releases/download/4.3-stable
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Otomatik oyun testi
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot indir
+        run: |
+          wget -q "$GODOT_URL/Godot_v4.3-stable_linux.x86_64.zip" -O godot.zip
+          unzip -q godot.zip
+          mv Godot_v4.3-stable_linux.x86_64 godot
+          chmod +x godot
+          ./godot --version
+
+      - name: Sistem paketleri (xvfb + mesa)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-utils libxcursor1 libxinerama1 libxrandr2 libxi6 > /dev/null
+
+      - name: İçe aktarma (FBX, dokular, betikler)
+        run: |
+          set -o pipefail
+          timeout 600 ./godot --headless --path . --import > import.log 2>&1 || true
+          if [ ! -f .godot/global_script_class_cache.cfg ]; then timeout 600 ./godot --headless --path . --editor --quit >> import.log 2>&1 || true; fi
+          tail -60 import.log
+          ls .godot/ ; ls .godot/imported | head -30 || true
+          grep -c class_name .godot/global_script_class_cache.cfg || true
+
+      - name: Betik ayrıştırma kontrolü
+        run: |
+          timeout 120 ./godot --headless --path . --check-only --script res://scripts/main.gd 2>&1 | tee check.log | tail -20 || true
+
+      - name: Otomatik kabul testi (xvfb, gerçek çizim)
+        run: |
+          set +e
+          export LIBGL_ALWAYS_SOFTWARE=1
+          timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x720 -- --autotest > test.log 2>&1
+          echo "exit=$?" | tee -a test.log
+          if ! grep -q "AUTOTEST PHASE2 DONE" test.log; then
+            echo "Çizimli test tamamlanmadı, headless tekrar deneniyor" | tee -a test.log
+            rm -f ~/.local/share/godot/app_userdata/BrickForge/autotest_phase2
+            timeout 1200 ./godot --headless --path . -- --autotest > test_headless.log 2>&1
+            echo "exit=$?" | tee -a test_headless.log
+          fi
+          grep -E "AUTOTEST|SCRIPT ERROR|ERROR|Parse Error" test.log | head -150
+          true
+
+      - name: Sonuçları ci-results dalına yaz
+        if: always()
+        run: |
+          set +e
+          UD=~/.local/share/godot/app_userdata/BrickForge
+          mkdir -p /tmp/res/shots
+          cp -r $UD/shots/* /tmp/res/shots/ 2>/dev/null
+          cp $UD/autotest_results_*.json /tmp/res/ 2>/dev/null
+          cp test.log test_headless.log import.log check.log /tmp/res/ 2>/dev/null
+          echo "${{ github.sha }}" > /tmp/res/commit.txt
+          cd /tmp/res
+          git init -q
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git checkout -q -b ci-results
+          git add -A
+          git commit -q -m "CI sonuçları ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-results
+          true
+
+      - name: Test sonucu
+        run: |
+          if grep -q "AUTOTEST_EXIT 0" test.log test_headless.log 2>/dev/null; then echo "Tüm testler geçti"; else echo "Testte hata var (ayrıntı: ci-results dalı)"; exit 1; fi
+
+  apk:
+    name: Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Godot indir
+        run: |
+          wget -q "$GODOT_URL/Godot_v4.3-stable_linux.x86_64.zip" -O godot.zip
+          unzip -q godot.zip
+          mv Godot_v4.3-stable_linux.x86_64 godot
+          chmod +x godot
+
+      - name: Export şablonları (önbellek)
+        id: cache-tpl
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/4.3.stable
+          key: godot-templates-4.3-stable-android
+
+      - name: Export şablonlarını indir
+        if: steps.cache-tpl.outputs.cache-hit != 'true'
+        run: |
+          wget -q "$GODOT_URL/Godot_v4.3-stable_export_templates.tpz" -O tpl.tpz
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          unzip -q -j tpl.tpz "templates/android_debug.apk" "templates/android_release.apk" "templates/version.txt" -d ~/.local/share/godot/export_templates/4.3.stable
+          rm tpl.tpz
+          ls -la ~/.local/share/godot/export_templates/4.3.stable
+
+      - name: Editör ayarları (Android SDK / JDK)
+        run: |
+          mkdir -p ~/.config/godot
+          JAVA=${JAVA_HOME_17_X64:-$JAVA_HOME}
+          for f in editor_settings-4.tres editor_settings-4.3.tres; do
+          cat > ~/.config/godot/$f <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
+          export/android/java_sdk_path = "$JAVA"
+          export/android/debug_keystore = "$GITHUB_WORKSPACE/android/brickforge.keystore"
+          export/android/debug_keystore_user = "brickforge"
+          export/android/debug_keystore_pass = "brickforge123"
+          EOF
+          done
+          cat ~/.config/godot/editor_settings-4.3.tres
+
+      - name: İçe aktarma
+        run: |
+          timeout 600 ./godot --headless --path . --import > import.log 2>&1 || true
+          if [ ! -f .godot/global_script_class_cache.cfg ]; then timeout 600 ./godot --headless --path . --editor --quit >> import.log 2>&1 || true; fi
+          tail -30 import.log
+
+      - name: APK oluştur (release, imzalı)
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/android/brickforge.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: brickforge
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: brickforge123
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/android/brickforge.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: brickforge
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: brickforge123
+        run: |
+          mkdir -p build
+          timeout 900 ./godot --headless --path . --export-release "Android" build/BrickForge.apk 2>&1 | tee export.log | tail -40
+          ls -la build
+          test -s build/BrickForge.apk
+
+      - name: APK yapıt
+        uses: actions/upload-artifact@v4
+        with:
+          name: BrickForge-apk
+          path: build/BrickForge.apk
+
+      - name: Release (telefondan indirme)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete apk-son --yes --cleanup-tag 2>/dev/null || true
+          gh release create apk-son build/BrickForge.apk \
+            --title "BrickForge APK (son sürüm)" \
+            --notes "Otomatik derleme: ${{ github.sha }}. Telefondan BrickForge.apk dosyasını indirip kurun." \
+            --latest

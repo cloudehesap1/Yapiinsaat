@@ -1,0 +1,124 @@
+class_name Actor
+extends CharacterBody3D
+## Oyuncu ve işçilerin ortak tabanı: Mixamo karakteri, animasyon denetleyicisi,
+## elde taşınan yük ve el arabası.
+
+signal action_done(anim_name: String, completed: bool)
+
+var rig: CharacterRig
+var anim: CharacterAnimationController
+var inv: BrickInventory
+var cart: Wheelbarrow = null
+var facing_yaw := 0.0
+var gravity := 18.0
+var _followup: Array = []     # [Interactable, id]
+var _step_acc := 0.0
+var display_name := ""
+
+
+func _setup_actor(tint := Color(1, 1, 1)) -> void:
+	var col := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.28
+	cap.height = 1.7
+	col.shape = cap
+	col.position.y = 0.85
+	add_child(col)
+	rig = CharacterRig.new()
+	rig.name = "Rig"
+	rig.tint = tint
+	add_child(rig)
+	anim = CharacterAnimationController.new()
+	anim.name = "AnimController"
+	add_child(anim)
+	if rig.ok:
+		anim.setup(rig)
+	anim.action_finished.connect(_on_action_finished)
+	inv = BrickInventory.new()
+	inv.name = "Inventory"
+	inv.actor = self
+	add_child(inv)
+	floor_snap_length = 0.3
+
+
+func carry_space() -> int:
+	if cart != null:
+		return 0
+	if inv.is_empty():
+		return Game.carry_cap()
+	if inv.kind == BrickInventory.Kind.MUD:
+		return 0
+	return maxi(0, Game.carry_cap() - inv.count)
+
+
+func is_busy() -> bool:
+	return anim.is_busy()
+
+
+func face_point(p: Vector3) -> void:
+	var d := Vector3(p.x - global_position.x, 0, p.z - global_position.z)
+	if d.length() > 0.05:
+		facing_yaw = atan2(-d.x, -d.z)
+		rotation.y = facing_yaw
+
+
+## Aksiyon başlat (animasyon + işlem anında oyun etkisi)
+func start_action(anim_name: String, commit: float, on_commit: Callable, events: Array = []) -> bool:
+	if anim.is_busy():
+		return false
+	velocity.x = 0
+	velocity.z = 0
+	return anim.play_action(anim_name, commit, on_commit, events)
+
+
+## Aksiyon bittiğinde aynı istasyonda otomatik devam (ör. dök → doldur)
+func queue_followup(target: Interactable, id: String) -> void:
+	_followup = [target, id]
+
+
+func _on_action_finished(n: String, completed: bool) -> void:
+	action_done.emit(n, completed)
+	if completed and _followup.size() == 2:
+		var t: Interactable = _followup[0]
+		var id: String = _followup[1]
+		_followup = []
+		if is_instance_valid(t):
+			var act := t.get_action(self)
+			if act.get("enabled", false) and act.get("id", "") == id:
+				t.do_action(self, id)
+	else:
+		_followup = []
+
+
+func cancel_action() -> void:
+	_followup = []
+	anim.interrupt()
+
+
+func carry_state() -> int:
+	if cart != null:
+		return CharacterAnimationController.Carry.CART
+	if not inv.is_empty():
+		return CharacterAnimationController.Carry.LOAD
+	return CharacterAnimationController.Carry.NONE
+
+
+func max_speed(sprint: bool, run: bool) -> float:
+	if cart != null:
+		return 2.9 if run else 1.5
+	if not inv.is_empty():
+		var heavy := 0.06 * float(inv.count) if BrickInventory.is_brick(inv.kind) else 0.0
+		return (3.6 - heavy) if run else 1.45
+	if sprint:
+		return 5.8
+	return 3.9 if run else 1.6
+
+
+func _footsteps(delta: float, spd: float) -> void:
+	if spd < 0.3:
+		_step_acc = 0.0
+		return
+	_step_acc += delta * spd
+	if _step_acc > 0.8:
+		_step_acc = 0.0
+		Sfx.play("step", global_position, -14.0, 0.2)

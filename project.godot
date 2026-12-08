@@ -1,0 +1,58 @@
+; Engine configuration file.
+; BrickForge — 3D mobil inşaat ve tuğla üretim simülatörü
+
+config_version=5
+
+[application]
+
+config/name="BrickForge"
+config/description="Çamurdan tuğla üret, kurut, taşı ve büyük yapıları katman katman yükselt."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+config/icon="res://icon.png"
+boot_splash/bg_color=Color(0.16, 0.11, 0.07, 1)
+boot_splash/show_image=false
+
+[autoload]
+
+Sfx="*res://scripts/audio/sfx.gd"
+Game="*res://scripts/core/game_state.gd"
+
+[debug]
+
+gdscript/warnings/integer_division=0
+gdscript/warnings/unused_variable=0
+gdscript/warnings/unused_parameter=0
+gdscript/warnings/shadowed_variable=0
+gdscript/warnings/unused_local_constant=0
+gdscript/warnings/narrowing_conversion=0
+gdscript/warnings/untyped_declaration=0
+gdscript/warnings/inference_on_variant=0
+gdscript/warnings/return_value_discarded=0
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=true
+
+[physics]
+
+common/physics_ticks_per_second=60
+3d/physics_engine="DEFAULT"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=1
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=2
+environment/defaults/default_clear_color=Color(0.72, 0.66, 0.58, 1)

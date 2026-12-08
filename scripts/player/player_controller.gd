@@ -1,0 +1,243 @@
+class_name PlayerController
+extends Actor
+## Oyuncu: joystick ile hareket (kameraya göre), sağ alanda kamera, bağlama
+## duyarlı etkileşim. Aksiyon sırasında joystick hareket ettirilirse aksiyon
+## güvenle kesilir ve karakter normal harekete döner.
+
+signal target_changed
+
+var cam_yaw := 0.6
+var cam_pitch := -0.42
+var cam_dist := 6.5
+var move_input := Vector2.ZERO     # UI joystick: x sağ, y ileri
+var sprint := false
+var bot_active := false
+var bot_input := Vector2.ZERO
+var current_target: Interactable = null
+var current_action := {}
+var camera: Camera3D
+var _pivot: Node3D
+var _spring: SpringArm3D
+var _scan_t := 0.0
+var _turning := 0.0
+var world: Node = null
+
+
+func _ready() -> void:
+	display_name = "Usta"
+	collision_layer = 2
+	collision_mask = 1
+	_setup_actor()
+	_pivot = Node3D.new()
+	_pivot.name = "CamPivot"
+	_pivot.top_level = true
+	add_child(_pivot)
+	_spring = SpringArm3D.new()
+	_spring.collision_mask = 1
+	_spring.margin = 0.25
+	var sph := SphereShape3D.new()
+	sph.radius = 0.25
+	_spring.shape = sph
+	_spring.add_excluded_object(get_rid())
+	_pivot.add_child(_spring)
+	camera = Camera3D.new()
+	camera.fov = 62.0
+	camera.near = 0.1
+	camera.far = 260.0
+	_spring.add_child(camera)
+	camera.current = true
+	_pivot.global_position = global_position + Vector3(0, 1.45, 0)
+	_apply_cam()
+
+
+func _apply_cam() -> void:
+	cam_pitch = clampf(cam_pitch, -1.25, -0.08)
+	cam_dist = clampf(cam_dist, 2.8, 22.0)
+	_pivot.rotation = Vector3(0, cam_yaw, 0)
+	_spring.rotation = Vector3(cam_pitch, 0, 0)
+	_spring.spring_length = cam_dist
+
+
+func rotate_camera(dx: float, dy: float) -> void:
+	cam_yaw -= dx * 0.006
+	cam_pitch -= dy * 0.005
+	_apply_cam()
+
+
+func zoom_camera(factor: float) -> void:
+	cam_dist *= factor
+	_apply_cam()
+
+
+func _keyboard_input() -> Vector2:
+	var v := Vector2.ZERO
+	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+		v.y += 1
+	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+		v.y -= 1
+	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
+		v.x -= 1
+	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
+		v.x += 1
+	return v.limit_length(1.0)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		match event.physical_keycode:
+			KEY_E, KEY_SPACE:
+				interact()
+			KEY_Q:
+				drop()
+			KEY_SHIFT:
+				sprint = not sprint
+
+
+func _physics_process(delta: float) -> void:
+	var inp := bot_input if bot_active else (move_input + _keyboard_input()).limit_length(1.0)
+	var mag := inp.length()
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+	else:
+		velocity.y = -0.5
+	_turning = 0.0
+	if anim.is_busy():
+		if mag > 0.35:
+			cancel_action()
+		else:
+			velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
+			move_and_slide()
+			_feed_anim()
+			_update_camera(delta)
+			return
+	var fwd := Vector3(-sin(cam_yaw), 0, -cos(cam_yaw))
+	var right := Vector3(cos(cam_yaw), 0, -sin(cam_yaw))
+	var dir := right * inp.x + fwd * inp.y
+	var hv := Vector3(velocity.x, 0, velocity.z)
+	var target_v := Vector3.ZERO
+	if mag > 0.08:
+		dir = dir.normalized()
+		var target_yaw := atan2(-dir.x, -dir.z)
+		var diff := angle_difference(facing_yaw, target_yaw)
+		var run := mag > 0.62
+		var spd := max_speed(sprint, run)
+		if not run:
+			spd *= lerpf(0.55, 1.0, clampf((mag - 0.08) / 0.54, 0.0, 1.0))
+		if absf(diff) > deg_to_rad(110.0) and hv.length() < 0.6 and cart == null:
+			# yerinde dönüş
+			_turning = -signf(diff)
+			facing_yaw += clampf(diff, -7.0 * delta, 7.0 * delta)
+		else:
+			var turn_rate := 6.0 if cart != null else 11.0
+			facing_yaw += clampf(diff, -turn_rate * delta, turn_rate * delta)
+			# bakış yönü hedefe yaklaştıkça hızlan (ani kaymayı önler)
+			var align := clampf(1.0 - absf(diff) / PI, 0.25, 1.0)
+			target_v = dir * spd * align
+			if cart != null:
+				target_v = -global_transform.basis.z * spd * signf(dir.dot(-global_transform.basis.z) + 0.3)
+		rotation.y = facing_yaw
+	var accel := 14.0 if target_v.length() > hv.length() else 18.0
+	hv = hv.move_toward(target_v, accel * delta * maxf(1.0, hv.length()))
+	velocity.x = hv.x
+	velocity.z = hv.z
+	move_and_slide()
+	_footsteps(delta, hv.length())
+	_feed_anim()
+	_update_camera(delta)
+	_scan_t -= delta
+	if _scan_t <= 0.0:
+		_scan_t = 0.1
+		_scan_targets()
+
+
+func _feed_anim() -> void:
+	var hv := Vector3(velocity.x, 0, velocity.z)
+	anim.speed = hv.length()
+	anim.forward_speed = hv.dot(-global_transform.basis.z)
+	anim.sprinting = sprint
+	anim.carry = carry_state()
+	anim.turning = _turning
+
+
+func _update_camera(delta: float) -> void:
+	var target := global_position + Vector3(0, 1.45, 0)
+	_pivot.global_position = _pivot.global_position.lerp(target, 1.0 - exp(-10.0 * delta))
+
+
+func _scan_targets() -> void:
+	var best: Interactable = null
+	var best_act := {}
+	var best_score := INF
+	for n in get_tree().get_nodes_in_group("interactables"):
+		var it := n as Interactable
+		if it == null or not it.is_visible_in_tree():
+			continue
+		if not it.in_range(global_position):
+			continue
+		var act := it.get_action(self)
+		if act.is_empty():
+			continue
+		var score := it.range_score(global_position)
+		if act.get("enabled", false):
+			score -= 10.0
+		if score < best_score:
+			best_score = score
+			best = it
+			best_act = act
+	var changed := best != current_target or best_act.get("label", "") != current_action.get("label", "") or best_act.get("enabled", false) != current_action.get("enabled", false)
+	current_target = best
+	current_action = best_act
+	if changed:
+		target_changed.emit()
+
+
+func refresh_target() -> void:
+	_scan_targets()
+
+
+func interact() -> bool:
+	if anim.is_busy():
+		return false
+	_scan_targets()
+	if current_target == null or not current_action.get("enabled", false):
+		if current_target != null:
+			Sfx.play("click", null, -10.0)
+		return false
+	current_target.do_action(self, current_action.get("id", ""))
+	return true
+
+
+## Bırak: arabayı park et / tuğlaları yere yığ / çamuru dök
+func drop() -> bool:
+	if anim.is_busy():
+		return false
+	if cart != null:
+		cart.detach()
+		return true
+	if inv.is_empty():
+		return false
+	if inv.kind == BrickInventory.Kind.MUD:
+		var discard := func():
+			inv.clear()
+			Sfx.play("splat", global_position, -4.0)
+		start_action("place_brick", 0.5, discard)
+		return true
+	var k := inv.kind
+	var n := inv.count
+	var spot := global_position - global_transform.basis.z * 0.75
+	var commit := func():
+		inv.clear()
+		var pile := BrickPile.new()
+		pile.setup(k, n)
+		get_tree().current_scene.add_child(pile)
+		pile.global_position = Vector3(spot.x, 0.0, spot.z)
+		pile.rotation.y = facing_yaw
+		Sfx.play("brick_down", spot, -3.0)
+	start_action("place_brick", 0.5, commit)
+	return true
+
+
+func snap_camera() -> void:
+	_pivot.global_position = global_position + Vector3(0, 1.45, 0)
+	_apply_cam()

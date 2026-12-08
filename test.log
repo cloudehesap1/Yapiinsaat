@@ -1,0 +1,163 @@
+Godot Engine v4.5.2.stable.official.6ce3de25a - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:364)
+OpenGL API 4.6 (Core Profile) Mesa 26.2.4-1ubuntu1~26.04.1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 22.1.2, 256 bits)
+
+AUTOTEST OK   | Ana menü açıldı (gerçek oyun dünyası arka planda) |  | anim=idle
+AUTOTEST OK   | Başlangıçta yalnızca yaşlı usta var | insan=1 | anim=idle
+AUTOTEST OK   | Çardak, kova direği, kerpiç deposu ve boş tabela kaldırıldı |  | anim=idle
+AUTOTEST OK   | Kalıp tezgâhı kurutma alanının yanında | (3.0, 0.0, 4.8) | anim=idle
+AUTOTEST OK   | Menüde usta teknede çamur karıyor | anim=mix_mud | anim=idle
+AUTOTEST OK   | Sahnede 3D yazı yok (etiketler 2D) |  | anim=idle
+AUTOTEST OK   | Menüde usta tekneye su döküyor |  | anim=idle
+AUTOTEST OK   | Oyuna Başla → doğrudan oyun (hikâye yok) |  | anim=idle
+AUTOTEST OK   | Görev 1/19: Kuyudan bir kova su çek | Kuyudan bir kova su çek | anim=idle
+AUTOTEST OK   | Akçe 0, işçi yok; usta kovasıyla başlar (kova alma yok) |  | anim=idle
+AUTOTEST OK   | Görev kartı belirgin: sıra numarası ve ödül | GÖREV  1 / 19 · Ödül:  +2 TP | anim=idle
+AUTOTEST OK   | Yön oku kuyuyu gösteriyor |  | anim=idle
+AUTOTEST OK   | Ekranda hedef işareti ve mesafe | 14 m | anim=idle
+AUTOTEST OK   | Konuşma baloncuğu yok; uyarı şeridi ekranın üstünde |  | anim=idle
+AUTOTEST OK   | Karakter: Mixamo FBX yüklendi | klip=26 | anim=idle
+AUTOTEST OK   | Gerçek koşu animasyonları (Running 3 / Running 2) yüklendi | aktarılan=["run", "carry_run"] | anim=idle
+AUTOTEST OK   | Koşu animasyon hızları makul (m/sn) | koşu=2.29 yüklü=2.37 | anim=idle
+AUTOTEST OK   | Bellek: başlangıç düğüm/nesne | düğüm=1061 nesne=3794 bellek=78MB | anim=idle
+AUTOTEST OK   | Yeni animasyonlar hazır (kuyu, kova, karıştırma) |  | anim=idle
+AUTOTEST OK   | Yürür | start_walk,walk | anim=walk
+AUTOTEST OK   | Koşar |  | anim=run
+AUTOTEST OK   | Kuyudan ip çekerek su alır | buton='Su Çek' animasyonlar=draw_water,carry_idle | anim=carry_idle
+AUTOTEST OK   | Kuyu kovasından ustanın kovasına su akar |  | anim=carry_idle
+AUTOTEST OK   | Kovada 1 ölçek su | su=1 | anim=carry_idle
+AUTOTEST OK   | Görev 1 → 2 (Suyu tekneye dök) | Suyu karıştırma teknesine dök | anim=carry_idle
+AUTOTEST OK   | Suyu tekneye döker | buton='Suyu Dök' animasyonlar=pour_mud,idle | anim=idle
+AUTOTEST OK   | Su kovadan akarak tekneye dökülür (akan su sütunu) |  | anim=idle
+AUTOTEST OK   | Teknede 1 ölçek su; görev 2 → 3 (toprak) | su=1 | anim=idle
+AUTOTEST OK   | Kovayla toprak alır | buton='Toprak Al' animasyonlar=scoop,carry_idle | anim=carry_idle
+AUTOTEST OK   | Kovada toprak |  | anim=carry_idle
+AUTOTEST OK   | Toprağı tekneye döker | buton='Toprağı Dök' animasyonlar=pour_mud,idle | anim=idle
+AUTOTEST OK   | Görev 3 → 4 (saman) | Bir tutam saman ekle | anim=idle
+AUTOTEST OK   | Saman alır | buton='Saman Al' animasyonlar=pick_up,carry_idle | anim=carry_idle
+AUTOTEST OK   | Kucakta saman |  | anim=carry_idle
+AUTOTEST OK   | Samanı tekneye ekler | buton='Samanı Ekle' animasyonlar=put_down,idle | anim=idle
+AUTOTEST OK   | Tarif: 1 su + 1 toprak + 1 tutam saman | t=1 s=1 sm=1 | anim=idle
+AUTOTEST OK   | Görev 4 → 5 (karıştır) | Çamuru karıştır | anim=idle
+AUTOTEST OK   | Teknede ‘Karıştır’ düğmesi | Karıştır | anim=idle
+AUTOTEST OK   | Karıştırırken çapa ustanın elinde |  | anim=mix_batch
+AUTOTEST OK   | Karıştırma → bir kalıplık çamur | çamur=1 | anim=idle
+AUTOTEST OK   | Görev 5 → 6 (kalıba dök) | Çamuru kalıba dök | anim=idle
+AUTOTEST OK   | Kovayla tekneden çamur alır | buton='Çamur Al (1)' animasyonlar=scoop,carry_idle | anim=carry_idle
+AUTOTEST OK   | Kovada çamur |  | anim=carry_idle
+AUTOTEST OK   | Kalıba döker ve doldurur | buton='Kalıba Dök' animasyonlar=pour_mud,fill_mold,idle | anim=idle
+AUTOTEST OK   | Kalıbı kaldırır | buton='Kalıbı Kaldır' animasyonlar=remove_mold,idle | anim=idle
+AUTOTEST OK   | Görev 6 → 7 (kurumaya diz) | Kerpiçleri kurumaya diz | anim=idle
+AUTOTEST OK   | Bir kalıp = 2 kerpiç | kerpiç=2 | anim=idle
+AUTOTEST OK   | Yaş kerpiçleri alır | buton='Yaş Kerpiç Al (2)' animasyonlar=pick_up_brick,carry_idle | anim=carry_idle
+AUTOTEST OK   | Kurumaya dizer | buton='Kurumaya Diz (2)' animasyonlar=place_brick,idle | anim=idle
+AUTOTEST OK   | İlk kerpiçler kururken görev: 'bir tur daha yap' | Kerpiçler kururken bir tur daha yap → Kuyudan su çek. İlk kerpiçler: 23 sn. | anim=idle
+AUTOTEST OK   | İkinci tur bitince görev: 'kuru kerpiçleri eve taşı' | Kuru kerpiçleri eve taşı | anim=idle
+AUTOTEST OK   | Kuru kerpiçleri toplar | buton='Kuru Kerpiç Topla (2)' animasyonlar=pick_up_brick,carry_idle | anim=carry_idle
+AUTOTEST OK   | Kuru kerpiçler elde, görev 'eve taşı' sürüyor | Kuru kerpiçleri eve taşı | anim=carry_idle
+AUTOTEST OK   | Kerpiçleri teslim eder | buton='Teslim Et (2)' animasyonlar=put_down,idle | anim=idle
+AUTOTEST OK   | Kerpiçler duvara yerleşti | yerleşen=2 | anim=idle
+AUTOTEST OK   | AKÇE: kerpiç başına 1 akçe + 'İlk akçeni kazan' görev ödülü (+3) | 2 kerpiç → 5 akçe | anim=idle
+AUTOTEST OK   | Görevler sırayla ilerledi: 11. görev 'İlk geliştirmeni al' | İlk geliştirme: Büyük Tekne al | anim=idle
+AUTOTEST OK   | Aynı kerpiç ikinci kez ödül vermez |  | anim=idle
+AUTOTEST OK   | Etiketler sade: uzaktaki istasyon adları gizli | görünen=0 | anim=idle
+AUTOTEST OK   | Ekran kendiliğinden açılmaz (oyuncuyu zorlamaz) |  | anim=idle
+AUTOTEST OK   | 'Geliştir' düğmesi parlıyor, rozette alınabilir sayısı | rozet=14 | anim=idle
+AUTOTEST OK   | İlk açılışta tanıtım: Büyük Tekne öne çıktı | ÜRETİM / tekne | anim=idle
+AUTOTEST OK   | Tanıtım yalnız ilk açılışta |  | anim=idle
+AUTOTEST OK   | Geliştirmeler: solda sekmeler, sağda dikey kaydırılan satırlar |  | anim=idle
+AUTOTEST OK   | Görev 'İlk geliştirme: Büyük Tekne' tamam (6 akçe): +5 akçe, sıradaki 'Duvara 10 kerpiç ör' | 22 → 21 | anim=idle
+AUTOTEST OK   | Kilitli: Su Dolabı (önce Kuyu Çıkrığı) | Gerekli: Kuyu Çıkrığı 1 | anim=idle
+AUTOTEST OK   | Kilitli: Toprak Kızağı (önce Toprak Düzeneği) | Gerekli: Toprak Düzeneği 1 | anim=idle
+AUTOTEST OK   | Her geliştirme 3 seviye, gereksizler kaldırıldı | öğe=18 | anim=idle
+AUTOTEST OK   | Tekne başta bir kalıplık, Büyük Tekne her seviyede +1 |  | anim=idle
+AUTOTEST OK   | İşçi tutuldu ve görev verildi: Su çekme |  | anim=idle
+AUTOTEST OK   | İşçi tutuldu ve görev verildi: Toprak çıkarma |  | anim=idle
+AUTOTEST OK   | İşçi tutuldu ve görev verildi: Çamur hazırlama |  | anim=idle
+AUTOTEST OK   | İşçi tutuldu ve görev verildi: Kerpiç kalıplama |  | anim=idle
+AUTOTEST OK   | İşçi tutuldu ve görev verildi: Kurutma alanına taşıma |  | anim=idle
+AUTOTEST OK   | İşçiler dünyada gerçek karakter | insan=6 | anim=idle
+AUTOTEST OK   | İşçi: su çekip tekneye taşıdı | iş=12 | anim=idle
+AUTOTEST OK   | İşçi: toprak çıkarıp tekneye taşıdı | iş=12 | anim=idle
+AUTOTEST OK   | İşçi: saman ekleyip çamuru karıştırdı | iş=10 | anim=idle
+AUTOTEST OK   | İşçi: kalıpladı (kerpiç üretildi) | üretilen=6 | anim=idle
+AUTOTEST OK   | İşçi: yaş kerpiçleri kurutmaya taşıdı | işler=[12, 12, 10, 9, 4] | anim=idle
+AUTOTEST OK   | İşçi: kuruyan kerpiçleri topladı | iş=11 | anim=idle
+AUTOTEST OK   | İşçi: kerpiçleri inşaata taşıdı | teslim +6 | anim=idle
+AUTOTEST OK   | Satın alındı: Kuyu Çıkrığı | fiyatlar=[8, 18, 32] | anim=idle
+AUTOTEST OK   | Satın alındı: Toprak Düzeneği | fiyatlar=[8, 18, 32] | anim=idle
+AUTOTEST OK   | Satın alındı: Büyük Tekne | fiyatlar=[6, 18, 35] | anim=idle
+AUTOTEST OK   | Satın alındı: Büyük Kalıplar | fiyatlar=[12, 28, 50] | anim=idle
+AUTOTEST OK   | Satın alındı: Yeni Kalıp Tezgâhı | fiyatlar=[15, 35, 60] | anim=idle
+AUTOTEST OK   | Satın alındı: Geniş Kurutma Rafı | fiyatlar=[8, 20, 40] | anim=idle
+AUTOTEST OK   | Satın alındı: Güneşli Raflar | fiyatlar=[10, 22, 40] | anim=idle
+AUTOTEST OK   | Satın alındı: Hızlı Koşu | fiyatlar=[10, 25, 55] | anim=idle
+AUTOTEST OK   | Satın alındı: Büyük Çamur Kovası | fiyatlar=[10, 25, 45] | anim=idle
+AUTOTEST OK   | Satın alındı: Güçlü Kollar | fiyatlar=[8, 20, 35] | anim=idle
+AUTOTEST OK   | Satın alındı: Çevik Eller | fiyatlar=[12, 28, 50] | anim=idle
+AUTOTEST OK   | Satın alındı: Usta İnşaatçı | fiyatlar=[12, 28, 50] | anim=idle
+AUTOTEST OK   | Satın alındı: Usta Tekniği | fiyatlar=[20, 40, 70] | anim=idle
+AUTOTEST OK   | Güçlü Kollar: elde 10 → 13 kerpiç | 10 → 13 | anim=idle
+AUTOTEST OK   | Kuyu Çıkrığı: kovada daha çok su | 1 → 2 | anim=idle
+AUTOTEST OK   | Karıştırma Teknesi: kapasite arttı, tekne büyüdü | 2 → 3 | anim=idle
+AUTOTEST OK   | Toprak Düzeneği: yığın donatıldı |  | anim=idle
+AUTOTEST OK   | Hızlı Koşu: yetenekle açılır, koşudan hızlı | 3.20 → 4.12 | anim=idle
+AUTOTEST OK   | Hızlı Koşu: 3 seviye, 10 · 25 · 55 akçe; ilk geliştirme Büyük Tekne 6 akçe |  | anim=idle
+AUTOTEST OK   | Ekranda 'Koş' düğmesi yok |  | anim=idle
+AUTOTEST OK   | Yeni Kalıp Tezgâhı kuruldu | kalıp=2 | anim=idle
+AUTOTEST OK   | Geniş Kurutma: 32 yer |  | anim=idle
+AUTOTEST OK   | Su Dolabı artık açık |  | anim=idle
+AUTOTEST OK   | Çift kovayla çamur alır | buton='Çamur Al (3)' animasyonlar=scoop,carry_idle | anim=carry_idle
+AUTOTEST OK   | Çift Kova: 2 kalıplık çamur | çamur=2 | anim=carry_idle
+AUTOTEST OK   | Kalıba döker (Hızlı Kalıplama sonrası) | buton='Kalıba Dök' animasyonlar=pour_mud,fill_mold,carry_idle | anim=carry_idle
+AUTOTEST OK   | Hızlı Kalıplama: dökme+doldurma kısaldı | 6472 → 5889 ms | anim=carry_idle
+AUTOTEST OK   | Kovada bir kalıplık çamur kaldı |  | anim=carry_idle
+AUTOTEST OK   | Kalıbı kaldırır (2) | buton='Kalıbı Kaldır' animasyonlar=remove_mold,idle | anim=idle
+AUTOTEST OK   | Büyük Kalıplar: kalıptan 3 kerpiç çıktı | kerpiç=3 | anim=idle
+AUTOTEST OK   | Yaş kerpiç alır (2) | buton='Yaş Kerpiç Al (3)' animasyonlar=pick_up_brick,carry_idle | anim=carry_idle
+AUTOTEST OK   | Kurumaya dizer (2) | buton='Kurumaya Diz (3)' animasyonlar=place_brick,idle | anim=idle
+AUTOTEST OK   | Otomasyon kuruldu: Su Dolabı |  | anim=idle
+AUTOTEST OK   | Otomasyon kuruldu: Toprak Kızağı |  | anim=idle
+AUTOTEST OK   | Otomasyon kuruldu: Karıştırma Değirmeni |  | anim=idle
+AUTOTEST OK   | Su Dolabı tekneye kendiliğinden su taşıdı |  | anim=idle
+AUTOTEST OK   | Toprak Kızağı tekneye kendiliğinden toprak taşıdı |  | anim=idle
+AUTOTEST OK   | Karıştırma Değirmeni samanı ekleyip çamur yaptı | çamur=2 | anim=idle
+AUTOTEST OK   | El arabası 15 kerpiç |  | anim=idle
+AUTOTEST OK   | El arabası 2. seviye: 25 kerpiç, kasa büyüdü |  | anim=idle
+AUTOTEST OK   | El arabasını tutar | buton='Arabayı Tut' animasyonlar=cart_idle | anim=cart_idle
+AUTOTEST OK   | Arabaya yükler | buton='Arabaya Yükle (25)' animasyonlar=pick_up_brick,cart_idle | anim=cart_idle
+AUTOTEST OK   | Arabada 25 kerpiç | yük=25 | anim=cart_idle
+AUTOTEST OK   | Arabayı inşaatta boşaltır | buton='Arabayı Boşalt (25)' animasyonlar=put_down,cart_idle | anim=cart_idle
+AUTOTEST OK   | Arabadan teslim → her kerpiç 1 akçe | yerleşen=25 akçe +25 | anim=cart_idle
+AUTOTEST OK   | Silindirli hat 3. seviye: toplayıcı kol + uzun hat |  | anim=idle
+AUTOTEST OK   | Kerpiçler silindirlerin üstünde ilerliyor | durum= ihtiyaç=763 | anim=idle
+AUTOTEST OK   | Hat kerpiçleri eve taşıdı | teslim 38 → 43 | anim=idle
+AUTOTEST OK   | Kayıt: yetenekler, işçiler, kova, eğitim yazıldı |  | anim=idle
+AUTOTEST OK   | Bellek: 1. evre sonu düğüm/nesne | düğüm=1375 nesne=4423 bellek=85MB | anim=idle
+AUTOTEST PHASE1 DONE fails=0
+AUTOTEST OK   | Yeniden açılış: kaldığı yerden devam |  | anim=idle
+AUTOTEST OK   | Akçe korundu (yalnız yeni yerleşenler eklendi) | 3933 = 3932 + 1 + 0 | anim=idle
+AUTOTEST OK   | Ödül kimlikleri korundu (tekrar ödül yok) | 43 ≤ 43 | anim=idle
+AUTOTEST OK   | Geliştirme seviyeleri korundu |  | anim=idle
+AUTOTEST OK   | İşçiler korundu (dünyada) |  | anim=idle
+AUTOTEST OK   | Ev ilerlemesi korundu | 43 ≥ 43 | anim=idle
+AUTOTEST OK   | Teknedeki çamur korundu |  | anim=idle
+AUTOTEST OK   | Kova kayıtta, eğitim tekrar başlamadı |  | anim=idle
+AUTOTEST OK   | Kayıttan sonra eski kerpiç tekrar ödül vermez |  | anim=idle
+AUTOTEST OK   | Harita sınırı: çitin dışına çıkılamaz | x=14.50 | anim=stop_walk
+AUTOTEST OK   | Lentolar sırası gelince oturdu |  | anim=celebrate
+AUTOTEST OK   | Ev tamamlandı: kerpiç akçesi + evre + tamamlama bonusu | kazanç=1317 (kerpiç 758 + evre 120 + bonus 439) | anim=idle
+AUTOTEST OK   | Ödül verilen kerpiç = toplam |  | anim=idle
+AUTOTEST OK   | Çatı, kapı ve pencereler kuruldu |  | anim=idle
+AUTOTEST OK   | Ev bitince oyun biter: bitiş ekranı (Ana Menü / Yeni Oyun) |  | anim=idle
+AUTOTEST OK   | Ev iki katı büyük (~2× kerpiç) | kerpiç=806 | anim=idle
+AUTOTEST OK   | Duvara çarpınca içinden geçmez | yerel x=4.53 | anim=idle
+AUTOTEST OK   | Kapıdan evin içine girilir |  | anim=stop_walk
+AUTOTEST OK   | İçeride dam saydamlaşır, kamera dikleşir |  | anim=idle
+AUTOTEST OK   | Her geliştirme kartında görsel var |  | anim=idle
+AUTOTEST PHASE2 DONE fails=0
+AUTOTEST_EXIT 0
+WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+     at: cleanup (core/object/object.cpp:2514)
+exit=0

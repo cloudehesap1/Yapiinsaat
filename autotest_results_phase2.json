@@ -1,0 +1,145 @@
+{
+  "fails": 0,
+  "results": [
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 2,
+      "step": "Yeniden açılış: kaldığı yerden devam"
+    },
+    {
+      "anim": "idle",
+      "detail": "3933 = 3932 + 1 + 0",
+      "ok": true,
+      "phase": 2,
+      "step": "Akçe korundu (yalnız yeni yerleşenler eklendi)"
+    },
+    {
+      "anim": "idle",
+      "detail": "43 ≤ 43",
+      "ok": true,
+      "phase": 2,
+      "step": "Ödül kimlikleri korundu (tekrar ödül yok)"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 2,
+      "step": "Geliştirme seviyeleri korundu"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 2,
+      "step": "İşçiler korundu (dünyada)"
+    },
+    {
+      "anim": "idle",
+      "detail": "43 ≥ 43",
+      "ok": true,
+      "phase": 2,
+      "step": "Ev ilerlemesi korundu"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 2,
+      "step": "Teknedeki çamur korundu"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 2,
+      "step": "Kova kayıtta, eğitim tekrar başlamadı"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 2,
+      "step": "Kayıttan sonra eski kerpiç tekrar ödül vermez"
+    },
+    {
+      "anim": "stop_walk",
+      "detail": "x=14.50",
+      "ok": true,
+      "phase": 2,
+      "step": "Harita sınırı: çitin dışına çıkılamaz"
+    },
+    {
+      "anim": "celebrate",
+      "detail": "",
+      "ok": true,
+      "phase": 2,
+      "step": "Lentolar sırası gelince oturdu"
+    },
+    {
+      "anim": "idle",
+      "detail": "kazanç=1317 (kerpiç 758 + evre 120 + bonus 439)",
+      "ok": true,
+      "phase": 2,
+      "step": "Ev tamamlandı: kerpiç akçesi + evre + tamamlama bonusu"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 2,
+      "step": "Ödül verilen kerpiç = toplam"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 2,
+      "step": "Çatı, kapı ve pencereler kuruldu"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 2,
+      "step": "Ev bitince oyun biter: bitiş ekranı (Ana Menü / Yeni Oyun)"
+    },
+    {
+      "anim": "idle",
+      "detail": "kerpiç=806",
+      "ok": true,
+      "phase": 2,
+      "step": "Ev iki katı büyük (~2× kerpiç)"
+    },
+    {
+      "anim": "idle",
+      "detail": "yerel x=4.53",
+      "ok": true,
+      "phase": 2,
+      "step": "Duvara çarpınca içinden geçmez"
+    },
+    {
+      "anim": "stop_walk",
+      "detail": "",
+      "ok": true,
+      "phase": 2,
+      "step": "Kapıdan evin içine girilir"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 2,
+      "step": "İçeride dam saydamlaşır, kamera dikleşir"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 2,
+      "step": "Her geliştirme kartında görsel var"
+    }
+  ]
+}

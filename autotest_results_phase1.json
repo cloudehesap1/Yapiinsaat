@@ -1,0 +1,929 @@
+{
+  "fails": 0,
+  "results": [
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Ana menü açıldı (gerçek oyun dünyası arka planda)"
+    },
+    {
+      "anim": "idle",
+      "detail": "insan=1",
+      "ok": true,
+      "phase": 1,
+      "step": "Başlangıçta yalnızca yaşlı usta var"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Çardak, kova direği, kerpiç deposu ve boş tabela kaldırıldı"
+    },
+    {
+      "anim": "idle",
+      "detail": "(3.0, 0.0, 4.8)",
+      "ok": true,
+      "phase": 1,
+      "step": "Kalıp tezgâhı kurutma alanının yanında"
+    },
+    {
+      "anim": "idle",
+      "detail": "anim=mix_mud",
+      "ok": true,
+      "phase": 1,
+      "step": "Menüde usta teknede çamur karıyor"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Sahnede 3D yazı yok (etiketler 2D)"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Menüde usta tekneye su döküyor"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Oyuna Başla → doğrudan oyun (hikâye yok)"
+    },
+    {
+      "anim": "idle",
+      "detail": "Kuyudan bir kova su çek",
+      "ok": true,
+      "phase": 1,
+      "step": "Görev 1/19: Kuyudan bir kova su çek"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Akçe 0, işçi yok; usta kovasıyla başlar (kova alma yok)"
+    },
+    {
+      "anim": "idle",
+      "detail": "GÖREV  1 / 19 · Ödül:  +2 TP",
+      "ok": true,
+      "phase": 1,
+      "step": "Görev kartı belirgin: sıra numarası ve ödül"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Yön oku kuyuyu gösteriyor"
+    },
+    {
+      "anim": "idle",
+      "detail": "14 m",
+      "ok": true,
+      "phase": 1,
+      "step": "Ekranda hedef işareti ve mesafe"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Konuşma baloncuğu yok; uyarı şeridi ekranın üstünde"
+    },
+    {
+      "anim": "idle",
+      "detail": "klip=26",
+      "ok": true,
+      "phase": 1,
+      "step": "Karakter: Mixamo FBX yüklendi"
+    },
+    {
+      "anim": "idle",
+      "detail": "aktarılan=[\"run\", \"carry_run\"]",
+      "ok": true,
+      "phase": 1,
+      "step": "Gerçek koşu animasyonları (Running 3 / Running 2) yüklendi"
+    },
+    {
+      "anim": "idle",
+      "detail": "koşu=2.29 yüklü=2.37",
+      "ok": true,
+      "phase": 1,
+      "step": "Koşu animasyon hızları makul (m/sn)"
+    },
+    {
+      "anim": "idle",
+      "detail": "düğüm=1061 nesne=3794 bellek=78MB",
+      "ok": true,
+      "phase": 1,
+      "step": "Bellek: başlangıç düğüm/nesne"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Yeni animasyonlar hazır (kuyu, kova, karıştırma)"
+    },
+    {
+      "anim": "walk",
+      "detail": "start_walk,walk",
+      "ok": true,
+      "phase": 1,
+      "step": "Yürür"
+    },
+    {
+      "anim": "run",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Koşar"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "buton='Su Çek' animasyonlar=draw_water,carry_idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Kuyudan ip çekerek su alır"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Kuyu kovasından ustanın kovasına su akar"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "su=1",
+      "ok": true,
+      "phase": 1,
+      "step": "Kovada 1 ölçek su"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "Suyu karıştırma teknesine dök",
+      "ok": true,
+      "phase": 1,
+      "step": "Görev 1 → 2 (Suyu tekneye dök)"
+    },
+    {
+      "anim": "idle",
+      "detail": "buton='Suyu Dök' animasyonlar=pour_mud,idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Suyu tekneye döker"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Su kovadan akarak tekneye dökülür (akan su sütunu)"
+    },
+    {
+      "anim": "idle",
+      "detail": "su=1",
+      "ok": true,
+      "phase": 1,
+      "step": "Teknede 1 ölçek su; görev 2 → 3 (toprak)"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "buton='Toprak Al' animasyonlar=scoop,carry_idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Kovayla toprak alır"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Kovada toprak"
+    },
+    {
+      "anim": "idle",
+      "detail": "buton='Toprağı Dök' animasyonlar=pour_mud,idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Toprağı tekneye döker"
+    },
+    {
+      "anim": "idle",
+      "detail": "Bir tutam saman ekle",
+      "ok": true,
+      "phase": 1,
+      "step": "Görev 3 → 4 (saman)"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "buton='Saman Al' animasyonlar=pick_up,carry_idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Saman alır"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Kucakta saman"
+    },
+    {
+      "anim": "idle",
+      "detail": "buton='Samanı Ekle' animasyonlar=put_down,idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Samanı tekneye ekler"
+    },
+    {
+      "anim": "idle",
+      "detail": "t=1 s=1 sm=1",
+      "ok": true,
+      "phase": 1,
+      "step": "Tarif: 1 su + 1 toprak + 1 tutam saman"
+    },
+    {
+      "anim": "idle",
+      "detail": "Çamuru karıştır",
+      "ok": true,
+      "phase": 1,
+      "step": "Görev 4 → 5 (karıştır)"
+    },
+    {
+      "anim": "idle",
+      "detail": "Karıştır",
+      "ok": true,
+      "phase": 1,
+      "step": "Teknede ‘Karıştır’ düğmesi"
+    },
+    {
+      "anim": "mix_batch",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Karıştırırken çapa ustanın elinde"
+    },
+    {
+      "anim": "idle",
+      "detail": "çamur=1",
+      "ok": true,
+      "phase": 1,
+      "step": "Karıştırma → bir kalıplık çamur"
+    },
+    {
+      "anim": "idle",
+      "detail": "Çamuru kalıba dök",
+      "ok": true,
+      "phase": 1,
+      "step": "Görev 5 → 6 (kalıba dök)"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "buton='Çamur Al (1)' animasyonlar=scoop,carry_idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Kovayla tekneden çamur alır"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Kovada çamur"
+    },
+    {
+      "anim": "idle",
+      "detail": "buton='Kalıba Dök' animasyonlar=pour_mud,fill_mold,idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Kalıba döker ve doldurur"
+    },
+    {
+      "anim": "idle",
+      "detail": "buton='Kalıbı Kaldır' animasyonlar=remove_mold,idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Kalıbı kaldırır"
+    },
+    {
+      "anim": "idle",
+      "detail": "Kerpiçleri kurumaya diz",
+      "ok": true,
+      "phase": 1,
+      "step": "Görev 6 → 7 (kurumaya diz)"
+    },
+    {
+      "anim": "idle",
+      "detail": "kerpiç=2",
+      "ok": true,
+      "phase": 1,
+      "step": "Bir kalıp = 2 kerpiç"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "buton='Yaş Kerpiç Al (2)' animasyonlar=pick_up_brick,carry_idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Yaş kerpiçleri alır"
+    },
+    {
+      "anim": "idle",
+      "detail": "buton='Kurumaya Diz (2)' animasyonlar=place_brick,idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Kurumaya dizer"
+    },
+    {
+      "anim": "idle",
+      "detail": "Kerpiçler kururken bir tur daha yap → Kuyudan su çek. İlk kerpiçler: 23 sn.",
+      "ok": true,
+      "phase": 1,
+      "step": "İlk kerpiçler kururken görev: 'bir tur daha yap'"
+    },
+    {
+      "anim": "idle",
+      "detail": "Kuru kerpiçleri eve taşı",
+      "ok": true,
+      "phase": 1,
+      "step": "İkinci tur bitince görev: 'kuru kerpiçleri eve taşı'"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "buton='Kuru Kerpiç Topla (2)' animasyonlar=pick_up_brick,carry_idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Kuru kerpiçleri toplar"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "Kuru kerpiçleri eve taşı",
+      "ok": true,
+      "phase": 1,
+      "step": "Kuru kerpiçler elde, görev 'eve taşı' sürüyor"
+    },
+    {
+      "anim": "idle",
+      "detail": "buton='Teslim Et (2)' animasyonlar=put_down,idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Kerpiçleri teslim eder"
+    },
+    {
+      "anim": "idle",
+      "detail": "yerleşen=2",
+      "ok": true,
+      "phase": 1,
+      "step": "Kerpiçler duvara yerleşti"
+    },
+    {
+      "anim": "idle",
+      "detail": "2 kerpiç → 5 akçe",
+      "ok": true,
+      "phase": 1,
+      "step": "AKÇE: kerpiç başına 1 akçe + 'İlk akçeni kazan' görev ödülü (+3)"
+    },
+    {
+      "anim": "idle",
+      "detail": "İlk geliştirme: Büyük Tekne al",
+      "ok": true,
+      "phase": 1,
+      "step": "Görevler sırayla ilerledi: 11. görev 'İlk geliştirmeni al'"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Aynı kerpiç ikinci kez ödül vermez"
+    },
+    {
+      "anim": "idle",
+      "detail": "görünen=0",
+      "ok": true,
+      "phase": 1,
+      "step": "Etiketler sade: uzaktaki istasyon adları gizli"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Ekran kendiliğinden açılmaz (oyuncuyu zorlamaz)"
+    },
+    {
+      "anim": "idle",
+      "detail": "rozet=14",
+      "ok": true,
+      "phase": 1,
+      "step": "'Geliştir' düğmesi parlıyor, rozette alınabilir sayısı"
+    },
+    {
+      "anim": "idle",
+      "detail": "ÜRETİM / tekne",
+      "ok": true,
+      "phase": 1,
+      "step": "İlk açılışta tanıtım: Büyük Tekne öne çıktı"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Tanıtım yalnız ilk açılışta"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Geliştirmeler: solda sekmeler, sağda dikey kaydırılan satırlar"
+    },
+    {
+      "anim": "idle",
+      "detail": "22 → 21",
+      "ok": true,
+      "phase": 1,
+      "step": "Görev 'İlk geliştirme: Büyük Tekne' tamam (6 akçe): +5 akçe, sıradaki 'Duvara 10 kerpiç ör'"
+    },
+    {
+      "anim": "idle",
+      "detail": "Gerekli: Kuyu Çıkrığı 1",
+      "ok": true,
+      "phase": 1,
+      "step": "Kilitli: Su Dolabı (önce Kuyu Çıkrığı)"
+    },
+    {
+      "anim": "idle",
+      "detail": "Gerekli: Toprak Düzeneği 1",
+      "ok": true,
+      "phase": 1,
+      "step": "Kilitli: Toprak Kızağı (önce Toprak Düzeneği)"
+    },
+    {
+      "anim": "idle",
+      "detail": "öğe=18",
+      "ok": true,
+      "phase": 1,
+      "step": "Her geliştirme 3 seviye, gereksizler kaldırıldı"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Tekne başta bir kalıplık, Büyük Tekne her seviyede +1"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "İşçi tutuldu ve görev verildi: Su çekme"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "İşçi tutuldu ve görev verildi: Toprak çıkarma"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "İşçi tutuldu ve görev verildi: Çamur hazırlama"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "İşçi tutuldu ve görev verildi: Kerpiç kalıplama"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "İşçi tutuldu ve görev verildi: Kurutma alanına taşıma"
+    },
+    {
+      "anim": "idle",
+      "detail": "insan=6",
+      "ok": true,
+      "phase": 1,
+      "step": "İşçiler dünyada gerçek karakter"
+    },
+    {
+      "anim": "idle",
+      "detail": "iş=12",
+      "ok": true,
+      "phase": 1,
+      "step": "İşçi: su çekip tekneye taşıdı"
+    },
+    {
+      "anim": "idle",
+      "detail": "iş=12",
+      "ok": true,
+      "phase": 1,
+      "step": "İşçi: toprak çıkarıp tekneye taşıdı"
+    },
+    {
+      "anim": "idle",
+      "detail": "iş=10",
+      "ok": true,
+      "phase": 1,
+      "step": "İşçi: saman ekleyip çamuru karıştırdı"
+    },
+    {
+      "anim": "idle",
+      "detail": "üretilen=6",
+      "ok": true,
+      "phase": 1,
+      "step": "İşçi: kalıpladı (kerpiç üretildi)"
+    },
+    {
+      "anim": "idle",
+      "detail": "işler=[12, 12, 10, 9, 4]",
+      "ok": true,
+      "phase": 1,
+      "step": "İşçi: yaş kerpiçleri kurutmaya taşıdı"
+    },
+    {
+      "anim": "idle",
+      "detail": "iş=11",
+      "ok": true,
+      "phase": 1,
+      "step": "İşçi: kuruyan kerpiçleri topladı"
+    },
+    {
+      "anim": "idle",
+      "detail": "teslim +6",
+      "ok": true,
+      "phase": 1,
+      "step": "İşçi: kerpiçleri inşaata taşıdı"
+    },
+    {
+      "anim": "idle",
+      "detail": "fiyatlar=[8, 18, 32]",
+      "ok": true,
+      "phase": 1,
+      "step": "Satın alındı: Kuyu Çıkrığı"
+    },
+    {
+      "anim": "idle",
+      "detail": "fiyatlar=[8, 18, 32]",
+      "ok": true,
+      "phase": 1,
+      "step": "Satın alındı: Toprak Düzeneği"
+    },
+    {
+      "anim": "idle",
+      "detail": "fiyatlar=[6, 18, 35]",
+      "ok": true,
+      "phase": 1,
+      "step": "Satın alındı: Büyük Tekne"
+    },
+    {
+      "anim": "idle",
+      "detail": "fiyatlar=[12, 28, 50]",
+      "ok": true,
+      "phase": 1,
+      "step": "Satın alındı: Büyük Kalıplar"
+    },
+    {
+      "anim": "idle",
+      "detail": "fiyatlar=[15, 35, 60]",
+      "ok": true,
+      "phase": 1,
+      "step": "Satın alındı: Yeni Kalıp Tezgâhı"
+    },
+    {
+      "anim": "idle",
+      "detail": "fiyatlar=[8, 20, 40]",
+      "ok": true,
+      "phase": 1,
+      "step": "Satın alındı: Geniş Kurutma Rafı"
+    },
+    {
+      "anim": "idle",
+      "detail": "fiyatlar=[10, 22, 40]",
+      "ok": true,
+      "phase": 1,
+      "step": "Satın alındı: Güneşli Raflar"
+    },
+    {
+      "anim": "idle",
+      "detail": "fiyatlar=[10, 25, 55]",
+      "ok": true,
+      "phase": 1,
+      "step": "Satın alındı: Hızlı Koşu"
+    },
+    {
+      "anim": "idle",
+      "detail": "fiyatlar=[10, 25, 45]",
+      "ok": true,
+      "phase": 1,
+      "step": "Satın alındı: Büyük Çamur Kovası"
+    },
+    {
+      "anim": "idle",
+      "detail": "fiyatlar=[8, 20, 35]",
+      "ok": true,
+      "phase": 1,
+      "step": "Satın alındı: Güçlü Kollar"
+    },
+    {
+      "anim": "idle",
+      "detail": "fiyatlar=[12, 28, 50]",
+      "ok": true,
+      "phase": 1,
+      "step": "Satın alındı: Çevik Eller"
+    },
+    {
+      "anim": "idle",
+      "detail": "fiyatlar=[12, 28, 50]",
+      "ok": true,
+      "phase": 1,
+      "step": "Satın alındı: Usta İnşaatçı"
+    },
+    {
+      "anim": "idle",
+      "detail": "fiyatlar=[20, 40, 70]",
+      "ok": true,
+      "phase": 1,
+      "step": "Satın alındı: Usta Tekniği"
+    },
+    {
+      "anim": "idle",
+      "detail": "10 → 13",
+      "ok": true,
+      "phase": 1,
+      "step": "Güçlü Kollar: elde 10 → 13 kerpiç"
+    },
+    {
+      "anim": "idle",
+      "detail": "1 → 2",
+      "ok": true,
+      "phase": 1,
+      "step": "Kuyu Çıkrığı: kovada daha çok su"
+    },
+    {
+      "anim": "idle",
+      "detail": "2 → 3",
+      "ok": true,
+      "phase": 1,
+      "step": "Karıştırma Teknesi: kapasite arttı, tekne büyüdü"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Toprak Düzeneği: yığın donatıldı"
+    },
+    {
+      "anim": "idle",
+      "detail": "3.20 → 4.12",
+      "ok": true,
+      "phase": 1,
+      "step": "Hızlı Koşu: yetenekle açılır, koşudan hızlı"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Hızlı Koşu: 3 seviye, 10 · 25 · 55 akçe; ilk geliştirme Büyük Tekne 6 akçe"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Ekranda 'Koş' düğmesi yok"
+    },
+    {
+      "anim": "idle",
+      "detail": "kalıp=2",
+      "ok": true,
+      "phase": 1,
+      "step": "Yeni Kalıp Tezgâhı kuruldu"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Geniş Kurutma: 32 yer"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Su Dolabı artık açık"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "buton='Çamur Al (3)' animasyonlar=scoop,carry_idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Çift kovayla çamur alır"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "çamur=2",
+      "ok": true,
+      "phase": 1,
+      "step": "Çift Kova: 2 kalıplık çamur"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "buton='Kalıba Dök' animasyonlar=pour_mud,fill_mold,carry_idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Kalıba döker (Hızlı Kalıplama sonrası)"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "6472 → 5889 ms",
+      "ok": true,
+      "phase": 1,
+      "step": "Hızlı Kalıplama: dökme+doldurma kısaldı"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Kovada bir kalıplık çamur kaldı"
+    },
+    {
+      "anim": "idle",
+      "detail": "buton='Kalıbı Kaldır' animasyonlar=remove_mold,idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Kalıbı kaldırır (2)"
+    },
+    {
+      "anim": "idle",
+      "detail": "kerpiç=3",
+      "ok": true,
+      "phase": 1,
+      "step": "Büyük Kalıplar: kalıptan 3 kerpiç çıktı"
+    },
+    {
+      "anim": "carry_idle",
+      "detail": "buton='Yaş Kerpiç Al (3)' animasyonlar=pick_up_brick,carry_idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Yaş kerpiç alır (2)"
+    },
+    {
+      "anim": "idle",
+      "detail": "buton='Kurumaya Diz (3)' animasyonlar=place_brick,idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Kurumaya dizer (2)"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Otomasyon kuruldu: Su Dolabı"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Otomasyon kuruldu: Toprak Kızağı"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Otomasyon kuruldu: Karıştırma Değirmeni"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Su Dolabı tekneye kendiliğinden su taşıdı"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Toprak Kızağı tekneye kendiliğinden toprak taşıdı"
+    },
+    {
+      "anim": "idle",
+      "detail": "çamur=2",
+      "ok": true,
+      "phase": 1,
+      "step": "Karıştırma Değirmeni samanı ekleyip çamur yaptı"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "El arabası 15 kerpiç"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "El arabası 2. seviye: 25 kerpiç, kasa büyüdü"
+    },
+    {
+      "anim": "cart_idle",
+      "detail": "buton='Arabayı Tut' animasyonlar=cart_idle",
+      "ok": true,
+      "phase": 1,
+      "step": "El arabasını tutar"
+    },
+    {
+      "anim": "cart_idle",
+      "detail": "buton='Arabaya Yükle (25)' animasyonlar=pick_up_brick,cart_idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Arabaya yükler"
+    },
+    {
+      "anim": "cart_idle",
+      "detail": "yük=25",
+      "ok": true,
+      "phase": 1,
+      "step": "Arabada 25 kerpiç"
+    },
+    {
+      "anim": "cart_idle",
+      "detail": "buton='Arabayı Boşalt (25)' animasyonlar=put_down,cart_idle",
+      "ok": true,
+      "phase": 1,
+      "step": "Arabayı inşaatta boşaltır"
+    },
+    {
+      "anim": "cart_idle",
+      "detail": "yerleşen=25 akçe +25",
+      "ok": true,
+      "phase": 1,
+      "step": "Arabadan teslim → her kerpiç 1 akçe"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Silindirli hat 3. seviye: toplayıcı kol + uzun hat"
+    },
+    {
+      "anim": "idle",
+      "detail": "durum= ihtiyaç=763",
+      "ok": true,
+      "phase": 1,
+      "step": "Kerpiçler silindirlerin üstünde ilerliyor"
+    },
+    {
+      "anim": "idle",
+      "detail": "teslim 38 → 43",
+      "ok": true,
+      "phase": 1,
+      "step": "Hat kerpiçleri eve taşıdı"
+    },
+    {
+      "anim": "idle",
+      "detail": "",
+      "ok": true,
+      "phase": 1,
+      "step": "Kayıt: yetenekler, işçiler, kova, eğitim yazıldı"
+    },
+    {
+      "anim": "idle",
+      "detail": "düğüm=1375 nesne=4423 bellek=85MB",
+      "ok": true,
+      "phase": 1,
+      "step": "Bellek: 1. evre sonu düğüm/nesne"
+    }
+  ]
+}

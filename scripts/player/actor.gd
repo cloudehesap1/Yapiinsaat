@@ -128,10 +128,10 @@ func max_speed(sprint: bool, run: bool) -> float:
 		return (2.9 if run else 1.5) * m * Game.cart_speed_mult()
 	if not inv.is_empty():
 		var heavy := 0.05 * float(mini(inv.count, 12)) if BrickInventory.is_brick(inv.kind) else 0.0
-		return ((3.6 - heavy) if run else 1.45) * m
+		return ((3.25 - heavy) if run else 1.45) * m
 	if sprint:
 		return Game.sprint_speed() * m
-	return (3.9 if run else 1.6) * m
+	return (3.5 if run else 1.6) * m
 
 
 func _footsteps(delta: float, spd: float) -> void:

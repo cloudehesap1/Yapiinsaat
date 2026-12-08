@@ -155,12 +155,12 @@ func _update_locomotion(delta: float) -> void:
 				target = "cart_idle"
 		Carry.LOAD:
 			if moving:
-				target = "carry_walk" if speed < 3.0 else "carry_run"
+				target = "carry_walk" if speed < 2.2 else "carry_run"
 			else:
 				target = "carry_idle"
 		_:
 			if moving:
-				if sprinting and speed > RUN_MAX - 0.2:
+				if sprinting and speed > 3.8:
 					target = "sprint"
 				elif speed > WALK_MAX:
 					target = "run"
@@ -175,6 +175,9 @@ func _update_locomotion(delta: float) -> void:
 		var gs: float = float(lib.ground_speed[target]) * ws
 		if gs > 0.001:
 			ss = clampf(speed / gs, 0.35, 2.8)
+			# gerçek (Mixamo) koşu kliplerinde adım temposu doğal kalsın
+			if target in lib.imported:
+				ss = clampf(ss, 0.7, 1.55)
 	# Yürümeye başlama / durma geçiş klipleri (yalnız yüksüz)
 	if carry == Carry.NONE:
 		if moving and not _prev_moving and state == "idle":

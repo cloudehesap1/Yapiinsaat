@@ -19,9 +19,9 @@ const QUESTS := [
 	["Kerpiçler kururken bir tur daha yap", 0, 5],
 	["Kuru kerpiçleri eve taşı", 0, 3],
 	["İlk akçeni kazan", 3, 5],
-	["İlk geliştirmeni al", 5, 5],
+	["İlk geliştirme: Büyük Tekne al", 5, 5],
 	["Duvara 10 kerpiç ör", 8, 8],
-	["Büyük Tekne al: bir karıştırmada 2 kalıplık çamur", 6, 8],
+	["Kovanı büyüt: Kuyu Çıkrığı ya da Toprak Düzeneği", 6, 8],
 	["Büyük Kalıplar al: kalıp başına 3 kerpiç", 10, 10],
 	["El arabası al", 10, 10],
 	["Duvara 40 kerpiç ör", 20, 15],
@@ -232,11 +232,11 @@ func desc() -> String:
 		9:
 			return "‘Teslim Et’e dokun: duvara oturan her kerpiç 1 akçe."
 		10:
-			return "Sağ üstteki ‘Geliştir’e dokun ve bir geliştirme al."
+			return "Parlayan ‘Geliştir’e dokun → Üretim → Büyük Tekne: bir karıştırmada 2 kalıplık çamur."
 		11:
 			return "Yapım zincirini tekrarla, kerpiçleri eve taşı. (%d / 10)" % mini(int(Game.stats.get("bricks_placed", 0)), 10)
 		12:
-			return "Geliştir → Üretim → Büyük Tekne. Sonra kuyu ve toprak kovasını da büyüt."
+			return "Geliştir → Üretim: büyük tekneyi tek seferde doldurmak için kovanı büyüt."
 		13:
 			return "Geliştir → Üretim → Büyük Kalıplar."
 		14:
@@ -345,11 +345,11 @@ func _done(s: int) -> bool:
 		9:
 			return Game.money >= 1 or placed > 0
 		10:
-			return any_skill > 0
+			return Game.skill("tekne") > 0
 		11:
 			return placed >= 10
 		12:
-			return Game.skill("tekne") > 0
+			return Game.skill("kuyu") > 0 or Game.skill("toprak") > 0
 		13:
 			return Game.skill("coklu_kalip") > 0
 		14:
@@ -398,7 +398,6 @@ func _process(delta: float) -> void:
 			Game.toast.emit("Hedef uzakta: yerdeki oku takip et")
 
 
+## Öğretici oyuncuyu zorlamaz: kamerayı çevirmez, yalnızca yerdeki ok ve ekrandaki işaret yön gösterir
 func _guide() -> void:
-	var tg := target()
-	if tg != Vector3.INF and Game.tutorial_step <= 9:
-		_p().guide_camera(tg)
+	pass

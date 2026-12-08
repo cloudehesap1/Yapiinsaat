@@ -401,21 +401,25 @@ func _phase1() -> void:
 	# --- İlk geliştirmeye yetecek akçe: geliştirme ekranı kendiliğinden, animasyonla açılır
 	_log("Etiketler sade: uzaktaki istasyon adları gizli", _visible_station_tags(ui) <= 2, "görünen=%d" % _visible_station_tags(ui))
 	Game.add_money(maxi(0, 22 - Game.money))
-	tt = 0.0
-	while not ui._shop.visible and tt < 8.0:
-		await _wait(0.2)
-		tt += 0.2
-	_log("İlk geliştirme ekranı kendiliğinden açıldı", ui._shop.visible and int(Game.stats.get("shop_intro", 0)) == 1, "")
+	await _wait(1.5)
+	_log("Ekran kendiliğinden açılmaz (oyuncuyu zorlamaz)", not ui._shop.visible, "")
+	_log("'Geliştir' düğmesi parlıyor, rozette alınabilir sayısı", ui._skills_dot.visible and int(ui._skills_count.text) > 0 and ui._skills_btn.modulate != Color(1, 1, 1), "rozet=%s" % ui._skills_count.text)
+	await _shot("shop_button_pulse")
+	ui.open_shop()
 	await _wait(0.9)
+	_log("İlk açılışta tanıtım: Büyük Tekne öne çıktı", ui._shop.visible and ui._shop_highlight == "tekne" and ui._shop_cat == "ÜRETİM" and int(Game.stats.get("shop_intro", 0)) == 1, "%s / %s" % [ui._shop_cat, ui._shop_highlight])
 	await _shot("shop_intro")
 	ui._close(ui._shop)
-	await _wait(2.0)
-	_log("Geliştirme ekranı yalnız bir kez kendiliğinden açılır", not ui._shop.visible, "")
+	await _wait(0.5)
+	ui.open_shop()
+	await _frames(4)
+	_log("Tanıtım yalnız ilk açılışta", ui._shop_highlight == "", "")
+	ui._close(ui._shop)
 	_log("Geliştirmeler: solda sekmeler, sağda dikey kaydırılan satırlar", ui._shop_tabs is VBoxContainer and ui._shop_grid is VBoxContainer and ui._shop_scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED, "")
 	var m9 := Game.money
-	Game.buy_skill("hizli_kosu")
+	Game.buy_skill("tekne")
 	await _wait(0.9)
-	_log("Görev 'İlk geliştirmeni al' tamam: +5 akçe, sıradaki 'Duvara 10 kerpiç ör'", tut.step() == 11 and Game.money == m9 - 6 + 5, "%d → %d" % [m9, Game.money])
+	_log("Görev 'İlk geliştirme: Büyük Tekne' tamam (6 akçe): +5 akçe, sıradaki 'Duvara 10 kerpiç ör'", tut.step() == 11 and Game.money == m9 - 6 + 5, "%d → %d" % [m9, Game.money])
 	Game.tutorial_step = Game.TUTORIAL_DONE   # kalan testler görev ödüllerinden etkilenmesin
 	# --- Kilitli öğeler
 	_log("Kilitli: Su Dolabı (önce Kuyu Çıkrığı)", Game.skill_locked("oto_su") != "" and not Game.can_buy_skill("oto_su"), Game.skill_locked("oto_su"))
@@ -510,10 +514,10 @@ func _phase1() -> void:
 	await _frames(20)
 	_log("Güçlü Kollar: elde 10 → 13 kerpiç", cap0 == 10 and Game.carry_cap() == 13, "%d → %d" % [cap0, Game.carry_cap()])
 	_log("Kuyu Çıkrığı: kovada daha çok su", Game.water_per_trip() == wpt0 + 1 and well._built_lv == 1, "%d → %d" % [wpt0, Game.water_per_trip()])
-	_log("Karıştırma Teknesi: kapasite arttı, tekne büyüdü", tr.cap() > tcap0 and tr._built_lv == 1, "%d → %d" % [tcap0, tr.cap()])
+	_log("Karıştırma Teknesi: kapasite arttı, tekne büyüdü", tr.cap() > tcap0 and tr._built_lv == Game.skill("tekne"), "%d → %d" % [tcap0, tr.cap()])
 	_log("Toprak Düzeneği: yığın donatıldı", soil._built_lv == 1, "")
 	_log("Hızlı Koşu: yetenekle açılır, koşudan hızlı", Game.can_sprint() and p.max_speed(true, true) > sp0 * 1.2, "%.2f → %.2f" % [sp0, p.max_speed(true, true)])
-	_log("Hızlı Koşu: 3 seviye, 6 · 25 · 55 akçe", (Game.skill_def("hizli_kosu")["costs"] as Array) == [6, 25, 55], "")
+	_log("Hızlı Koşu: 3 seviye, 10 · 25 · 55 akçe; ilk geliştirme Büyük Tekne 6 akçe", (Game.skill_def("hizli_kosu")["costs"] as Array) == [10, 25, 55] and Game.skill_def("tekne")["costs"][0] == 6, "")
 	_log("Ekranda 'Koş' düğmesi yok", ui._sprint_btn == null, "")
 	var vis_molds := 0
 	for mm in world.get("molds"):

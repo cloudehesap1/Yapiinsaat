@@ -30,6 +30,15 @@ func do_action(_a: Actor, _id: String) -> void:
 
 
 ## İşçilerin duracağı nokta
+## Kova/kucak yalnızca teknenin alabileceği kadar doldurulur (taşıyıp geri getirme yok)
+func trough_room(kind: String) -> int:
+	var tr: Node = get_parent().get("mud_pit") if get_parent() != null else null
+	if tr == null:
+		return 99
+	var c: int = tr.call("cap")
+	return maxi(0, c - int(tr.get(kind)))
+
+
 func work_point(from: Vector3) -> Vector3:
 	var d := Vector3(from.x - global_position.x, 0, from.z - global_position.z)
 	if d.length() < 0.01:

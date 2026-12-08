@@ -154,6 +154,8 @@ func get_action(a: Actor) -> Dictionary:
 	if needs_bucket(a):
 		return {"id": "draw", "label": "Su Çek", "enabled": false, "reason": "Önce kovayı al (kuyunun yanında yerde)"}
 	if a.inv.is_empty():
+		if trough_room("water") <= 0:
+			return {"id": "draw", "label": "Su Çek", "enabled": false, "reason": "Teknede yeterince su var — önce karıştır"}
 		return {"id": "draw", "label": "Su Çek", "enabled": true}
 	if a.inv.kind == BrickInventory.Kind.WATER:
 		return {"id": "draw", "label": "Su Çek", "enabled": false, "reason": "Kova dolu — suyu teknesine dök"}
@@ -172,8 +174,9 @@ func do_action(a: Actor, id: String) -> void:
 		tw.parallel().tween_method(rot, 0.0, -TAU * 2.2, 2.2 / spd)
 		Sfx.play("water_draw", global_position, -6.0)
 	# kuyu kovası eğilir, su ustanın kovasına akar; kova yavaş yavaş dolar
+	var n := clampi(trough_room("water"), 1, Game.water_per_trip())
 	var pour := func():
-		a.inv.set_load(BrickInventory.Kind.WATER, Game.water_per_trip())
+		a.inv.set_load(BrickInventory.Kind.WATER, n)
 		a.inv.mud_amount = 0.0
 		_pour_actor = a
 		_pour_t = 0.46 / spd
@@ -182,7 +185,7 @@ func do_action(a: Actor, id: String) -> void:
 		Sfx.play("pour", global_position, -8.0, 0.2)
 	var commit := func():
 		if a.inv.kind != BrickInventory.Kind.WATER:
-			a.inv.set_load(BrickInventory.Kind.WATER, Game.water_per_trip())
+			a.inv.set_load(BrickInventory.Kind.WATER, n)
 		a.inv.mud_amount = 1.0
 		_pour_t = 0.0
 		_set_bucket_height(0.0)

@@ -2,7 +2,7 @@ class_name ResourcePile
 extends Interactable
 ## Hazır toprak yığını veya saman balyaları. Toprak kovayla, saman kucakla alınır.
 ## "Toprak Düzeneği" geliştirmesi toprak yığınını görünür biçimde donatır:
-## kürek rafı (1), elek çerçevesi (2), ahşap bölmeli toprak sandığı (3).
+## kürek rafı (1), kazma ve yedek kova (2), ahşap bölmeli toprak sandığı (3).
 
 enum Res { SOIL, STRAW }
 
@@ -60,16 +60,14 @@ func _rebuild() -> void:
 		for z in [-0.25, 0.05, 0.3]:
 			Vis.cyl(_vis, 0.02, 0.02, 1.1, Vector3(1.12, 0.55, z), light, Vector3(0, 0, 0.12), 6)
 	if _built_lv >= 2:
-		# elek çerçevesi
-		var sieve := Node3D.new()
-		sieve.position = Vector3(-1.0, 0.45, 0.4)
-		sieve.rotation = Vector3(0, 0.3, -0.5)
-		_vis.add_child(sieve)
-		Vis.box(sieve, Vector3(0.9, 0.04, 0.06), Vector3(0, 0, 0.35), light)
-		Vis.box(sieve, Vector3(0.9, 0.04, 0.06), Vector3(0, 0, -0.35), light)
-		Vis.box(sieve, Vector3(0.06, 0.04, 0.76), Vector3(0.42, 0, 0), light)
-		Vis.box(sieve, Vector3(0.06, 0.04, 0.76), Vector3(-0.42, 0, 0), light)
-		Vis.box(sieve, Vector3(0.8, 0.005, 0.66), Vector3(0, 0, 0), Vis.mat(Color(0.5, 0.45, 0.35), 1.0), Vector3.ZERO, false)
+		# toprağa saplanmış kazma ve yedek kova
+		var pick := Node3D.new()
+		pick.position = Vector3(-0.85, 0.0, 0.45)
+		pick.rotation = Vector3(0.0, 0.4, -0.35)
+		_vis.add_child(pick)
+		Vis.cyl(pick, 0.03, 0.03, 1.05, Vector3(0, 0.52, 0), wood, Vector3.ZERO, 6)
+		Vis.box(pick, Vector3(0.55, 0.06, 0.06), Vector3(0, 1.02, 0), Vis.mat(Color(0.42, 0.42, 0.44), 0.4, 0.7), Vector3(0, 0, 0.12))
+		Vis.cyl(_vis, 0.16, 0.13, 0.28, Vector3(-1.05, 0.14, -0.35), light, Vector3.ZERO, 12)
 	if _built_lv >= 3:
 		# bölmeli toprak sandığı
 		for x in [-0.8, 0.8]:
@@ -90,6 +88,8 @@ func get_action(a: Actor) -> Dictionary:
 	if res == Res.SOIL and Well.needs_bucket(a):
 		return {"id": "take", "label": lbl, "enabled": false, "reason": "Önce kovayı al (kuyunun yanında yerde)"}
 	if a.inv.is_empty():
+		if trough_room("soil" if res == Res.SOIL else "straw") <= 0:
+			return {"id": "take", "label": lbl, "enabled": false, "reason": "Teknede yeterince %s var — önce karıştır" % ("toprak" if res == Res.SOIL else "saman")}
 		return {"id": "take", "label": lbl, "enabled": true}
 	if a.inv.kind == k:
 		return {"id": "take", "label": lbl, "enabled": false, "reason": "Zaten taşıyorsun — karıştırma teknesine götür"}
@@ -101,13 +101,15 @@ func do_action(a: Actor, id: String) -> void:
 		return
 	a.face_point(global_position)
 	if res == Res.SOIL:
+		var ns := clampi(trough_room("soil"), 1, Game.soil_per_trip())
 		var commit := func():
-			a.inv.set_load(BrickInventory.Kind.SOIL, Game.soil_per_trip())
+			a.inv.set_load(BrickInventory.Kind.SOIL, ns)
 		var dig := func(): Sfx.play("soil", global_position, -6.0, 0.2)
 		a.start_action("scoop", 0.95, commit, [[0.45, dig], [0.85, dig]])
 	else:
+		var nw := clampi(trough_room("straw"), 1, Game.straw_per_trip())
 		var commit2 := func():
-			a.inv.set_load(BrickInventory.Kind.STRAW, Game.straw_per_trip())
+			a.inv.set_load(BrickInventory.Kind.STRAW, nw)
 			Sfx.play("straw", global_position, -5.0, 0.2)
 		a.start_action("pick_up", 0.5, commit2)
 

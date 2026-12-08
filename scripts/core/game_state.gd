@@ -38,11 +38,11 @@ const PRICE_MULT := [1.0, 1.75, 2.75, 4.0, 5.5, 7.5]
 ## req: [öğe, seviye] — kilitli öğeler de listede görünür.
 const SKILLS := [
 	# --- ÜRETİM: kova, tekne, kalıp, tezgâh, raf, kuruma
-	{"id": "kuyu", "cat": "ÜRETİM", "name": "Kuyu Çıkrığı", "max": 3, "costs": [6, 15, 30],
+	{"id": "kuyu", "cat": "ÜRETİM", "name": "Kuyu Çıkrığı", "max": 3, "costs": [8, 18, 32],
 		"desc": "Kuyuya çıkrık ve daha büyük kova: bir seferde daha çok su, daha hızlı çekiş."},
-	{"id": "toprak", "cat": "ÜRETİM", "name": "Toprak Düzeneği", "max": 3, "costs": [6, 15, 30],
-		"desc": "Kürek rafı ve elek: kovaya bir seferde daha çok toprak, daha hızlı kazı."},
-	{"id": "tekne", "cat": "ÜRETİM", "name": "Büyük Tekne", "max": 3, "costs": [8, 18, 35],
+	{"id": "toprak", "cat": "ÜRETİM", "name": "Toprak Düzeneği", "max": 3, "costs": [8, 18, 32],
+		"desc": "Kürek rafı, kazma ve sandık: bir seferde daha çok toprak, daha hızlı kazı."},
+	{"id": "tekne", "cat": "ÜRETİM", "name": "Büyük Tekne", "max": 3, "costs": [6, 18, 35],
 		"desc": "Tekne büyür: bir karıştırmada daha çok kalıplık çamur. Saman da kucak kucak alınır."},
 	{"id": "coklu_kalip", "cat": "ÜRETİM", "name": "Büyük Kalıplar", "max": 3, "costs": [12, 28, 50],
 		"desc": "Her kalıp bir dolumda daha çok kerpiç çıkarır."},
@@ -69,7 +69,7 @@ const SKILLS := [
 	{"id": "camur_tasima", "cat": "TAŞIMA", "name": "Büyük Çamur Kovası", "max": 3, "costs": [10, 25, 45],
 		"desc": "Kova bir seferde daha çok kalıplık çamur alır; tek yürüyüşte birden çok kalıp dolar."},
 	# --- YETENEKLER
-	{"id": "hizli_kosu", "cat": "YETENEKLER", "name": "Hızlı Koşu", "max": 3, "costs": [6, 25, 55],
+	{"id": "hizli_kosu", "cat": "YETENEKLER", "name": "Hızlı Koşu", "max": 3, "costs": [10, 25, 55],
 		"desc": "Joystick'i sonuna kadar it: usta hızlı koşar. Her seviye biraz daha hızlandırır."},
 	{"id": "usta_elleri", "cat": "YETENEKLER", "name": "Çevik Eller", "max": 3, "costs": [12, 28, 50],
 		"desc": "Karıştırma, kalıplama, alma, toplama ve bırakma: bütün el işleri hızlanır."},
@@ -593,7 +593,7 @@ func _check_last_session() -> void:
 		var tf := FileAccess.open(TRACE_PATH, FileAccess.READ)
 		if tf != null:
 			var tl := tf.get_as_text().split("\n", false)
-			for i in range(maxi(0, tl.size() - 14), tl.size()):
+			for i in range(maxi(0, tl.size() - 22), tl.size()):
 				lines.append(tl[i])
 			tf.close()
 	# önceki oturumun motor günlüğü (Godot açılışta eskisini tarihli ada taşır)
@@ -611,11 +611,47 @@ func _check_last_session() -> void:
 			for i in range(maxi(0, ll.size() - 24), ll.size()):
 				lines.append(ll[i].substr(0, 200))
 			lf.close()
+	# Android: çöken önceki oturumun sistem kaydı (uygulama kendi kayıtlarını okuyabilir)
+	if OS.get_name() == "Android":
+		var keys := ["Fatal", "signal", "SIGSEGV", "SIGABRT", "backtrace", "#0", "#1", "#2", "#3", "#4", "#5", "#6", "#7", "#8",
+			"Abort", "libGLES", "libgodot", "lowmemory", "ANR", "FATAL", "godot", "Godot", "DEBUG", "tombstone"]
+		for args in [["-d", "-b", "crash", "-t", "200"], ["-d", "-t", "1500", "*:W"]]:
+			var out := []
+			var code := OS.execute("logcat", args, out, true)
+			if code != 0 or out.is_empty():
+				continue
+			var picked: Array[String] = []
+			for chunk in out:
+				for ln in str(chunk).split("\n", false):
+					for k in keys:
+						if ln.find(k) >= 0:
+							picked.append(ln.substr(0, 220))
+							break
+			if not picked.is_empty():
+				lines.append("--- sistem kaydı (%s)" % " ".join(args))
+				for i in range(maxi(0, picked.size() - 45), picked.size()):
+					lines.append(picked[i])
 	crash_report = "\n".join(lines)
+
+
+var _events: PackedStringArray = []
 
 
 func trace_event(e: String) -> void:
 	last_event = e
+	if autotest:
+		return
+	_events.append("%s %s" % [Time.get_time_string_from_system(), e])
+	if _events.size() > 12:
+		_events = _events.slice(_events.size() - 12)
+	_write_trace()
+
+
+func _write_trace() -> void:
+	var f := FileAccess.open(TRACE_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string("\n".join(_trace) + "\n--- son işler\n" + "\n".join(_events))
+		f.close()
 
 
 func _process(delta: float) -> void:
@@ -631,7 +667,4 @@ func _process(delta: float) -> void:
 	_trace.append(line)
 	if _trace.size() > 30:
 		_trace = _trace.slice(_trace.size() - 30)
-	var f := FileAccess.open(TRACE_PATH, FileAccess.WRITE)
-	if f != null:
-		f.store_string("\n".join(_trace))
-		f.close()
+	_write_trace()

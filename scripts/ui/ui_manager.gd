@@ -75,6 +75,8 @@ var _task_reward: Label
 var _quest_seen := -1
 var _quest_glow := 0.0
 var _shop_pulse := 0.0
+var _skills_count: Label
+var _afford_prev := 0
 var _proj_stage: Label
 var _letterbox: Control
 var _letter_title: Label
@@ -259,10 +261,18 @@ func _build_hud() -> void:
 	ds.bg_color = UITheme.GOLD
 	ds.set_corner_radius_all(7)
 	_skills_dot.add_theme_stylebox_override("panel", ds)
-	_skills_dot.position = Vector2(154, -4)
-	_skills_dot.size = Vector2(14, 14)
+	ds.set_corner_radius_all(13)
+	ds.border_color = Color(0.35, 0.2, 0.06)
+	ds.set_border_width_all(2)
+	_skills_dot.position = Vector2(150, -10)
+	_skills_dot.size = Vector2(26, 26)
 	_skills_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_skills_btn.add_child(_skills_dot)
+	_skills_count = UITheme.label(_skills_dot, "", 14, Color(0.25, 0.13, 0.03), "title")
+	_skills_count.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_skills_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_skills_count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_skills_count.remove_theme_color_override("font_shadow_color")
 	_pause_btn = _touch_button("II", Vector2(64, 56), 1, 0, Vector2(-82, 14), open_pause, 22, false)
 	# --- sağ: üretim durumu
 	_prod_panel = _panel(_hud)
@@ -646,13 +656,6 @@ func _process(delta: float) -> void:
 		if tut.step() != _quest_seen:
 			_quest_seen = tut.step()
 			_announce_quest()
-		# geliştirme görevlerinde "Geliştir" düğmesi nabız gibi parlar
-		_shop_pulse += delta
-		if tut.wants_shop() and not _modal_open:
-			var k := 0.5 + 0.5 * sin(_shop_pulse * 5.0)
-			_skills_btn.modulate = Color(1.0 + 0.35 * k, 1.0 + 0.25 * k, 1.0 - 0.1 * k)
-		else:
-			_skills_btn.modulate = Color(1, 1, 1)
 	else:
 		# öğretici bittikten sonra: tek satırlık sade hedef; değişince kısa süre açıklama
 		_task_head.text = "SIRADAKİ İŞ"
@@ -666,7 +669,6 @@ func _process(delta: float) -> void:
 		_task_title.text = ot if ot != "" else ("Kerpiç evi bitir" if site != null else "Serbest çalışma")
 		_task_desc.visible = false
 		_task_reward.visible = false
-		_skills_btn.modulate = Color(1, 1, 1)
 	_task_panel.reset_size()
 	# yeni görev parıltısı (altın gölge söner)
 	if _quest_glow > 0.0:
@@ -691,13 +693,15 @@ func _process(delta: float) -> void:
 	var tr: MixTrough = world.get("mud_pit")
 	_prod_lbl.text = "Tekne   toprak %d · su %d · saman %d · çamur %d\nKalıp   %d boş · %d dolu · %d hazır\nKurutma   %d kuruyor · %d kuru" % [tr.soil, tr.water, tr.straw, tr.mud, free_m, busy_m, ready_m, drying, yard.dry_count()]
 	# alınabilir yetenek işareti
-	var any := false
+	var n_aff := 0
 	for sd in Game.SKILLS:
 		if Game.can_buy_skill(sd["id"]):
-			any = true
-			break
-	_skills_dot.visible = any
-	_check_shop_intro(delta, any)
+			n_aff += 1
+	if Game.workers.size() < Game.MAX_WORKERS and Game.money >= Game.worker_cost(Game.workers.size()):
+		n_aff += 1
+	_skills_dot.visible = n_aff > 0
+	_skills_count.text = str(n_aff)
+	_update_shop_attention(delta, n_aff)
 
 
 ## Yeni görev: kart soldan kayarak gelir, altın ışıkla parlar
@@ -719,37 +723,36 @@ func toggle_prod_panel() -> void:
 	_info_btn.modulate = Color(1.25, 1.12, 0.8) if _prod_panel.visible else Color(1, 1, 1)
 
 
-## İlk geliştirmeye yetecek akçe birikince geliştirme ekranı kendiliğinden, gösterişli açılır (bir kez)
-func _check_shop_intro(delta: float, any: bool) -> void:
-	if int(Game.stats.get("shop_intro", 0)) != 0 or not any or _modal_open:
-		_shop_intro_wait = 0.0
-		return
-	if str(world.get("state")) != "play":
-		return
-	var tut: Tutorial = world.get("tutorial")
-	if tut != null and tut.active() and tut.step() < 10:
-		return
-	if player.anim.is_busy() or player.cart != null:
-		return
-	_shop_intro_wait += delta
-	if _shop_intro_wait < 1.2:
-		return
-	Game.stats["shop_intro"] = 1
-	Game.save_game()
-	var cat := ""
-	var pick := ""
-	var best := 1 << 30
-	for sd in Game.SKILLS:
-		if Game.can_buy_skill(sd["id"]) and Game.skill_cost(sd["id"]) < best:
-			best = Game.skill_cost(sd["id"])
-			cat = sd["cat"]
-			pick = sd["id"]
-	open_shop(cat, true, pick)
+## Alınabilir geliştirme varsa "Geliştir" düğmesi nabız gibi parlar, rozet sayıyı gösterir;
+## yeni bir geliştirme alınabilir olunca kısa bir bildirim çıkar. Ekran kendiliğinden açılmaz.
+func _update_shop_attention(delta: float, n: int) -> void:
+	_shop_pulse += delta
+	if n > 0 and not _modal_open:
+		var k := 0.5 + 0.5 * sin(_shop_pulse * 6.0)
+		_skills_btn.modulate = Color(1.0 + 0.45 * k, 1.0 + 0.3 * k, 1.0 - 0.15 * k)
+		var sc := 1.0 + 0.12 * k
+		_skills_dot.scale = Vector2(sc, sc)
+		_skills_dot.pivot_offset = Vector2(13, 13)
+	else:
+		_skills_btn.modulate = Color(1, 1, 1)
+	if n > _afford_prev and str(world.get("state")) == "play":
+		show_toast("Yeni geliştirme alabilirsin — ‘Geliştir’e dokun")
+		Sfx.play("task", null, -10.0, 0.0)
+	_afford_prev = n
+
+
+var _lvl_prev := 0
 
 
 func _refresh_top() -> void:
 	if _money_lbl == null:
 		return
+	var lv := Game.level()
+	if _lvl_prev > 0 and lv > _lvl_prev and _hud.visible:
+		_show_banner("★   USTA SEVİYESİ %d   ★" % lv)
+		Sfx.play("buy", null, -2.0, 0.0)
+		pulse_money()
+	_lvl_prev = lv
 	_money_lbl.text = "%d" % Game.money
 	_level_lbl.text = "Usta Seviyesi %d  ·  %d TP" % [Game.level(), Game.xp]
 	if _shop_money != null:
@@ -972,6 +975,17 @@ func open_shop(cat := "", intro := false, highlight := "") -> void:
 		_shop_cat = cat
 	if not (_shop_cat in Game.CATEGORIES):
 		_shop_cat = Game.CATEGORIES[0]
+	# oyuncu ilk kez açtığında ve alabileceği bir şey varsa: gösterişli tanıtım + öne çıkan kart
+	if int(Game.stats.get("shop_intro", 0)) == 0 and str(world.get("state")) == "play" and cat == "":
+		var best := 1 << 30
+		for sd in Game.SKILLS:
+			if Game.can_buy_skill(sd["id"]) and (Game.skill_cost(sd["id"]) < best or sd["id"] == "tekne"):
+				best = -1 if sd["id"] == "tekne" else Game.skill_cost(sd["id"])
+				_shop_cat = sd["cat"]
+				highlight = sd["id"]
+		if highlight != "":
+			intro = true
+			Game.stats["shop_intro"] = 1
 	_shop_highlight = highlight
 	_refresh_shop()
 	_open(_shop)

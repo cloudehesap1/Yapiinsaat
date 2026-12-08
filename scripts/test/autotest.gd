@@ -118,7 +118,11 @@ func _do_interact(expect_target: Node, expect_anims: Array, label: String) -> bo
 	await _frames(4)
 	p.refresh_target()
 	if p.current_target != expect_target:
-		_log(label, false, "hedef farklı: %s, eylem=%s" % [str(p.current_target.name) if p.current_target != null else "yok", str(p.current_action)])
+		var it := expect_target as Interactable
+		var dbg := ""
+		if it != null:
+			dbg = " | oyuncu=%s hedef=%s menzilde=%s eylem=%s grupta=%s görünür=%s" % [str(p.global_position), str(it.global_position), str(it.in_range(p.global_position)), str(it.get_action(p)), str(it.is_in_group("interactables")), str(it.is_visible_in_tree())]
+		_log(label, false, "hedef farklı: %s, eylem=%s%s" % [str(p.current_target.name) if p.current_target != null else "yok", str(p.current_action), dbg])
 		return false
 	var act_label := str(p.current_action.get("label", ""))
 	var m := _hist_mark()

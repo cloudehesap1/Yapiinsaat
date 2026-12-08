@@ -109,8 +109,8 @@ func _rebuild() -> void:
 	# kovadan dökülen su / toprak akışı
 	_stream = MeshInstance3D.new()
 	var stm := CylinderMesh.new()
-	stm.top_radius = 0.028
-	stm.bottom_radius = 0.05
+	stm.top_radius = 0.035
+	stm.bottom_radius = 0.062
 	stm.height = 1.0
 	stm.radial_segments = 10
 	stm.rings = 3

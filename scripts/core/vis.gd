@@ -673,7 +673,7 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled;
 uniform sampler2D noise_a : repeat_enable, filter_linear_mipmap;
 uniform vec3 deep_c : source_color = vec3(0.06, 0.15, 0.17);
 uniform vec3 shallow_c : source_color = vec3(0.2, 0.34, 0.33);
-uniform vec3 sky_c : source_color = vec3(0.72, 0.79, 0.84);
+uniform vec3 sky_c : source_color = vec3(0.5, 0.6, 0.66);
 uniform vec3 foam_c : source_color = vec3(0.86, 0.9, 0.9);
 uniform float alpha = 0.8;
 uniform float flow = 0.0;
@@ -707,7 +707,7 @@ void fragment() {
 	vec2 a2 = uv * 1.2 + d2;
 	float hx = (hh(a1 + vec2(e, 0.0)) - hh(a1 - vec2(e, 0.0))) + 0.6 * (hh(a2 + vec2(e, 0.0)) - hh(a2 - vec2(e, 0.0)));
 	float hz = (hh(a1 + vec2(0.0, e)) - hh(a1 - vec2(0.0, e))) + 0.6 * (hh(a2 + vec2(0.0, e)) - hh(a2 - vec2(0.0, e)));
-	vec2 n2 = vec2(hx, hz) * 7.0;
+	vec2 n2 = vec2(hx, hz) * (flow > 0.0 ? 4.0 : 2.2);
 	// dökülen suyun yaydığı halkalar
 	float rd = length(lp.xz - rip_c);
 	float front = rip_t * 0.55;
@@ -716,13 +716,13 @@ void fragment() {
 	NORMAL_MAP = vec3(clamp(n2 * 0.5 + 0.5, 0.0, 1.0), 1.0);
 	NORMAL_MAP_DEPTH = 1.0;
 	float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	vec3 col = mix(shallow_c, deep_c, smoothstep(0.3, 0.7, hh(uv * 0.25 + d1 * 0.3)));
-	col = mix(col, sky_c, fr * 0.65);
+	vec3 col = mix(shallow_c, deep_c, 0.35 + 0.3 * hh(uv * 0.2 + d1 * 0.3));
+	col = mix(col, sky_c, fr * 0.45);
 	float fm = 0.0;
 	if (flow > 0.0) {
 		fm = smoothstep(0.58, 0.78, hh(uv * vec2(2.2, 0.45) + d1 * 1.6)) * foam;
 	} else {
-		fm = abs(ring) * 0.6 * foam;
+		fm = abs(ring) * 0.35 * foam;
 	}
 	col = mix(col, foam_c, clamp(fm, 0.0, 1.0));
 	ALBEDO = col;
@@ -754,9 +754,9 @@ static func water_material(kind := "still") -> ShaderMaterial:
 			p["alpha"] = 0.88
 			p["deep_c"] = Color(0.05, 0.12, 0.12)
 		"small":
-			p["wscale"] = 2.5
-			p["foam"] = 0.6
+			p["wscale"] = 1.2
+			p["foam"] = 0.5
 		_:
-			p["wscale"] = 1.4
-			p["foam"] = 0.7
+			p["wscale"] = 0.7
+			p["foam"] = 0.6
 	return _shader_mat("water_" + kind, WATER_SHADER, p)

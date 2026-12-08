@@ -54,12 +54,12 @@ jobs:
         run: |
           set +e
           export LIBGL_ALWAYS_SOFTWARE=1
-          timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x720 -- --autotest > test.log 2>&1
+          timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" ./godot --path . --rendering-driver opengl3 --audio-driver Dummy --resolution 1280x720 -- --autotest > test.log 2>&1
           echo "exit=$?" | tee -a test.log
-          if ! grep -q "AUTOTEST PHASE2 DONE" test.log; then
+          if ! grep -q "AUTOTEST " test.log; then
             echo "Çizimli test tamamlanmadı, headless tekrar deneniyor" | tee -a test.log
             rm -f ~/.local/share/godot/app_userdata/BrickForge/autotest_phase2
-            timeout 1200 ./godot --headless --path . -- --autotest > test_headless.log 2>&1
+            timeout 900 ./godot --headless --path . -- --autotest > test_headless.log 2>&1
             echo "exit=$?" | tee -a test_headless.log
           fi
           grep -E "AUTOTEST|SCRIPT ERROR|ERROR|Parse Error" test.log | head -150

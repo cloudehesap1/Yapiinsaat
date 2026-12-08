@@ -18,7 +18,24 @@ func _ready() -> void:
 	shots = DisplayServer.get_name() != "headless"
 	phase = 2 if FileAccess.file_exists("user://autotest_phase2") else 1
 	DirAccess.make_dir_recursive_absolute(SHOT_DIR)
+	# bekçi: test takılırsa sonuçları yazıp çık
+	var wd := Timer.new()
+	wd.wait_time = 360.0
+	wd.one_shot = true
+	wd.ignore_time_scale = true
+	wd.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(wd)
+	wd.timeout.connect(_on_watchdog)
+	wd.start()
 	_run.call_deferred()
+
+
+func _on_watchdog() -> void:
+	_log("BEKÇİ: test zaman aşımı (takıldı)", false, "son adım sonrası ilerleme yok")
+	_write_results("user://autotest_results_phase%d.json" % phase)
+	DirAccess.remove_absolute("user://autotest_phase2")
+	print("AUTOTEST_EXIT 1")
+	get_tree().quit(1)
 
 
 func _log(step: String, ok: bool, detail := "") -> void:

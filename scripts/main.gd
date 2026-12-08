@@ -505,6 +505,7 @@ func apply_settings() -> void:
 ## parlayan üç ince ok başı (navigasyon izi). Sade, küçük, oyunu kapatmaz.
 var _chev_mats: Array[StandardMaterial3D] = []
 var _chevs: Array[Node3D] = []
+var _guide_dir := Vector3.ZERO
 
 
 func _chevron_mesh(scale_: float) -> ArrayMesh:
@@ -573,10 +574,21 @@ func _update_guide(delta: float) -> void:
 		_guide.visible = false
 		return
 	var dir := d.normalized()
+	_guide_dir = _guide_dir.slerp(dir, 1.0 - exp(-12.0 * delta)) if _guide_dir.length() > 0.5 else dir
+	var f := _guide_dir.normalized()
 	_guide.visible = true
-	_guide.global_position = player.global_position + dir * 1.25
-	var want := atan2(-dir.x, -dir.z)
-	_guide.rotation.y = lerp_angle(_guide.rotation.y, want, 1.0 - exp(-14.0 * delta))
+	var pos := player.global_position + f * 1.25 + Vector3(0, 0.2, 0)
+	# Ok başları hedefi gösterir; yüzleri kameraya dönük kalır (her açıdan okunur)
+	var cam := get_viewport().get_camera_3d()
+	var n := Vector3.UP
+	if cam != null:
+		var to_cam := cam.global_position - pos
+		n = to_cam - f * to_cam.dot(f)
+		if n.length() < 0.01:
+			n = Vector3.UP
+		n = n.normalized()
+	var x := n.cross(-f).normalized()
+	_guide.global_transform = Transform3D(Basis(x, n, -f), pos)
 	# ileri doğru akan parıltı
 	var t := Time.get_ticks_msec() * 0.001
 	for i in range(_chev_mats.size()):

@@ -172,7 +172,7 @@ func _update_locomotion(delta: float) -> void:
 	if lib != null and lib.ground_speed.has(target):
 		var gs: float = float(lib.ground_speed[target]) * ws
 		if gs > 0.001:
-			ss = clampf(speed / gs, 0.35, 2.2)
+			ss = clampf(speed / gs, 0.35, 2.8)
 	# Yürümeye başlama / durma geçiş klipleri (yalnız yüksüz)
 	if carry == Carry.NONE:
 		if moving and not _prev_moving and state == "idle":

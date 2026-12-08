@@ -193,7 +193,7 @@ func pose_idle(t: float) -> Dictionary:
 
 func pose_carry_arms(p: Dictionary, bounce := 0.0) -> void:
 	# Yük göğüs önünde, iki elle tutulur
-	arms(p, R(-34 + bounce, 0, -72), R(0, -92 + bounce * 0.5, 0), R(0, 0, 18), 0.85)
+	arms(p, R(-20 + bounce, 0, -76), R(0, -84 + bounce * 0.5, 0), R(0, 0, 14), 0.85)
 	p["LeftShoulder"] = R(0, -4, 2)
 	p["RightShoulder"] = mir(R(0, -4, 2))
 	p["Spine2"] = R(-2.0)
@@ -230,7 +230,7 @@ func pose_gait(t: float, kind: String) -> Dictionary:
 	var ph := t * TAU * dir
 	var s := sin(ph)
 	var c := cos(ph)
-	var thigh_a := 24.0
+	var thigh_a := 31.0
 	var knee_sw := 42.0
 	var knee_st := 6.0
 	var lean := 4.0
@@ -239,15 +239,15 @@ func pose_gait(t: float, kind: String) -> Dictionary:
 	var hips_y := 6.0
 	match kind:
 		"run":
-			thigh_a = 38.0; knee_sw = 88.0; knee_st = 18.0; lean = 11.0; arm_a = 32.0; elbow = 78.0; hips_y = 9.0
+			thigh_a = 46.0; knee_sw = 92.0; knee_st = 18.0; lean = 11.0; arm_a = 32.0; elbow = 78.0; hips_y = 9.0
 		"sprint":
-			thigh_a = 48.0; knee_sw = 110.0; knee_st = 24.0; lean = 18.0; arm_a = 46.0; elbow = 88.0; hips_y = 11.0
+			thigh_a = 56.0; knee_sw = 112.0; knee_st = 24.0; lean = 18.0; arm_a = 46.0; elbow = 88.0; hips_y = 11.0
 		"carry":
-			thigh_a = 21.0; knee_sw = 40.0; knee_st = 8.0; lean = -2.0
+			thigh_a = 27.0; knee_sw = 42.0; knee_st = 8.0; lean = -2.0
 		"carry_run":
-			thigh_a = 30.0; knee_sw = 70.0; knee_st = 16.0; lean = 4.0
+			thigh_a = 38.0; knee_sw = 74.0; knee_st = 16.0; lean = 4.0
 		"cart", "cart_back":
-			thigh_a = 22.0; knee_sw = 42.0; knee_st = 10.0; lean = 14.0
+			thigh_a = 28.0; knee_sw = 44.0; knee_st = 10.0; lean = 14.0
 	# Sol bacak p=0.25'te en önde; salınım fazında (c>0) diz bükülür
 	var swing_l := pow(maxf(0.0, c), 1.4)
 	var swing_r := pow(maxf(0.0, -c), 1.4)

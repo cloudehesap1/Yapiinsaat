@@ -102,7 +102,7 @@ func _touch_button(text: String, size: Vector2, anchor_right: bool, anchor_botto
 	var p := Panel.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.size = size
-	p.add_theme_stylebox_override("panel", _style(C_PANEL, C_BORDER, int(size.y * 0.5) if round_ else 16, 3))
+	p.add_theme_stylebox_override("panel", _style(C_PANEL, C_BORDER, int(size.y * 0.5) - 2 if round_ else 16, 3))
 	p.anchor_left = 1.0 if anchor_right else 0.0
 	p.anchor_right = p.anchor_left
 	p.anchor_top = 1.0 if anchor_bottom else 0.0
@@ -113,7 +113,9 @@ func _touch_button(text: String, size: Vector2, anchor_right: bool, anchor_botto
 	p.offset_bottom = offset.y + size.y
 	_root.add_child(p)
 	var l := _label(p, text, font)
-	l.set_anchors_preset(Control.PRESET_FULL_RECT)
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	l.offset_left = 6
+	l.offset_right = -6
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

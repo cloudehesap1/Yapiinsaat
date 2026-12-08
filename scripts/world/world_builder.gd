@@ -39,10 +39,10 @@ func _sky_and_light() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.85
+	env.ambient_light_energy = 0.7
 	env.ambient_light_sky_contribution = 0.75
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.05
+	env.tonemap_exposure = 0.92
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.86, 0.79, 0.68)
 	env.fog_density = 0.0035
@@ -56,7 +56,7 @@ func _sky_and_light() -> void:
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-47, -38, 0)
 	sun.light_color = Color(1.0, 0.93, 0.8)
-	sun.light_energy = 1.3
+	sun.light_energy = 1.08
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.2
@@ -225,9 +225,12 @@ func _production_props() -> void:
 	var c := Vector3(-3.6, 0, 2.2)
 	for p in [Vector3(-1.3, 0, -3.2), Vector3(1.3, 0, -3.2), Vector3(-1.3, 0, 3.6), Vector3(1.3, 0, 3.6)]:
 		Vis.cyl(root, 0.05, 0.06, 2.6, c + (p as Vector3) + Vector3(0, 1.3, 0), wood)
-	var canopy := Vis.box(root, Vector3(3.0, 0.03, 7.2), c + Vector3(0, 2.62, 0.2), cloth, Vector3(0, 0, 0.08))
-	canopy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	Vis.box(root, Vector3(3.0, 0.035, 0.5), c + Vector3(0, 2.55, 3.8), cloth2, Vector3(0.5, 0, 0))
+	# çıtalı gölgelik (kamera aralıklardan görür, zemine çizgili gölge düşer)
+	Vis.box(root, Vector3(0.12, 0.12, 7.2), c + Vector3(-1.3, 2.62, 0.2), wood)
+	Vis.box(root, Vector3(0.12, 0.12, 7.2), c + Vector3(1.3, 2.62, 0.2), wood)
+	for k in range(12):
+		Vis.box(root, Vector3(3.0, 0.04, 0.2), c + Vector3(0, 2.72, -3.2 + k * 0.62), light)
+	Vis.box(root, Vector3(0.6, 0.02, 7.0), c + Vector3(-1.55, 2.4, 0.2), cloth2, Vector3(0, 0, 0.9))
 	# küpler, sandıklar, saman balyaları, kereste
 	var jar := Vis.mat(Color(0.66, 0.42, 0.28), 0.7)
 	for i in range(5):

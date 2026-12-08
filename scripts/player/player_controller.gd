@@ -128,14 +128,20 @@ func _physics_process(delta: float) -> void:
 			# yerinde dönüş
 			_turning = -signf(diff)
 			facing_yaw += clampf(diff, -7.0 * delta, 7.0 * delta)
+		elif cart != null:
+			# El arabası: yön değiştirme yavaş; tam ters yöne basılırsa geri çekilir
+			var fwdv := -global_transform.basis.z
+			var dd := dir.dot(fwdv)
+			if dd < -0.8:
+				target_v = -fwdv * spd * 0.55
+			else:
+				facing_yaw += clampf(diff, -3.2 * delta, 3.2 * delta)
+				target_v = fwdv * spd * clampf((dd + 0.25) / 1.25, 0.2, 1.0)
 		else:
-			var turn_rate := 6.0 if cart != null else 11.0
-			facing_yaw += clampf(diff, -turn_rate * delta, turn_rate * delta)
+			facing_yaw += clampf(diff, -11.0 * delta, 11.0 * delta)
 			# bakış yönü hedefe yaklaştıkça hızlan (ani kaymayı önler)
 			var align := clampf(1.0 - absf(diff) / PI, 0.25, 1.0)
 			target_v = dir * spd * align
-			if cart != null:
-				target_v = -global_transform.basis.z * spd * signf(dir.dot(-global_transform.basis.z) + 0.3)
 		rotation.y = facing_yaw
 	var accel := 14.0 if target_v.length() > hv.length() else 18.0
 	hv = hv.move_toward(target_v, accel * delta * maxf(1.0, hv.length()))

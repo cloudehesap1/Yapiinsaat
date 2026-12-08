@@ -266,8 +266,8 @@ const GROUND_SHADER := """
 shader_type spatial;
 uniform sampler2D noise_a : repeat_enable, filter_linear_mipmap;
 uniform sampler2D noise_b : repeat_enable, filter_linear_mipmap;
-uniform vec3 sand1 : source_color = vec3(0.83, 0.70, 0.52);
-uniform vec3 sand2 : source_color = vec3(0.72, 0.58, 0.40);
+uniform vec3 sand1 : source_color = vec3(0.74, 0.60, 0.43);
+uniform vec3 sand2 : source_color = vec3(0.62, 0.48, 0.33);
 uniform vec3 dirt : source_color = vec3(0.56, 0.44, 0.32);
 uniform vec4 zones[16];
 uniform int zone_count = 0;

@@ -100,10 +100,10 @@ func _rebuild() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.material_override = m
-		var col := i % 2
-		var layer := i / 2
-		mi.position = Vector3(0, 0.1 + layer * Vis.BRICK_H, (col - 0.5) * Vis.BRICK_W)
-		mi.rotation.y = 0.04 * float((i * 7) % 3 - 1)
+		var col := i % 3
+		var layer := i / 3
+		mi.position = Vector3((col - 1) * (Vis.BRICK_W + 0.01), 0.1 + layer * Vis.BRICK_H, -0.12)
+		mi.rotation.y = PI * 0.5 + 0.04 * float((i * 7) % 3 - 1)
 		_vis.add_child(mi)
 		_items.append(mi)
 

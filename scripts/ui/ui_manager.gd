@@ -727,7 +727,7 @@ func _check_shop_intro(delta: float, any: bool) -> void:
 	if str(world.get("state")) != "play":
 		return
 	var tut: Tutorial = world.get("tutorial")
-	if tut != null and tut.active() and tut.step() < 9:
+	if tut != null and tut.active() and tut.step() < 10:
 		return
 	if player.anim.is_busy() or player.cart != null:
 		return

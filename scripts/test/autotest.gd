@@ -18,7 +18,7 @@ var _wd_fired := false
 
 func _process(_d: float) -> void:
 	# bekçi (gerçek zaman): test takılırsa sonuçları yazıp çık
-	if not _wd_fired and Time.get_ticks_msec() - _t0 > 700000:
+	if not _wd_fired and Time.get_ticks_msec() - _t0 > 1100000:
 		_wd_fired = true
 		_on_watchdog()
 
@@ -240,10 +240,10 @@ func _phase1() -> void:
 	await _frames(10)
 	_log("Oyuna Başla → doğrudan oyun (hikâye yok)", world.get("state") == "play" and p.input_enabled, "")
 	var tut: Tutorial = world.get("tutorial")
-	_log("Görev 1/18: Kuyudan bir kova su çek", tut.active() and tut.step() == 0 and tut.count() == 18 and tut.title() == "Kuyudan bir kova su çek", tut.title())
+	_log("Görev 1/19: Kuyudan bir kova su çek", tut.active() and tut.step() == 0 and tut.count() == 19 and tut.title() == "Kuyudan bir kova su çek", tut.title())
 	_log("Akçe 0, işçi yok; usta kovasıyla başlar (kova alma yok)", Game.money == 0 and Game.workers.is_empty() and Game.has_bucket and world.get("bucket_hook") == null, "")
 	await _wait(1.0)
-	_log("Görev kartı belirgin: sıra numarası ve ödül", ui._task_panel.visible and ui._task_head.text.begins_with("GÖREV  1 / 18") and ui._task_reward.visible, "%s · %s" % [ui._task_head.text, ui._task_reward.text])
+	_log("Görev kartı belirgin: sıra numarası ve ödül", ui._task_panel.visible and ui._task_head.text.begins_with("GÖREV  1 / 19") and ui._task_reward.visible, "%s · %s" % [ui._task_head.text, ui._task_reward.text])
 	var well0: Well = world.get("well")
 	var guide: Node3D = world.get("_guide")
 	var to_t := well0.global_position - p.global_position
@@ -352,7 +352,13 @@ func _phase1() -> void:
 	await _walk_to(yard.global_position + Vector3(0, 0, 1.3), 1.0, 0.5)
 	var n_wet := p.inv.count
 	await _do_interact(yard, ["place_brick"], "Kurumaya dizer")
+	await _wait(0.8)
+	_log("İlk kerpiçler kururken görev: 'bir tur daha yap'", tut.step() == 7 and tut.title() == "Kerpiçler kururken bir tur daha yap" and tut.target_node() == world.get("well"), "%s → %s" % [tut.title(), tut.desc()])
 	await _shot("drying")
+	# ikinci turun bittiğini (ikinci kalıp çıktı) simüle et
+	Game.stats["bricks_made"] = 2 * Game.cavities()
+	await _wait(0.8)
+	_log("İkinci tur bitince görev: 'kuru kerpiçleri eve taşı'", tut.step() == 8, tut.title())
 	Engine.time_scale = 6.0
 	tt = 0.0
 	while yard.dry_count() < n_wet and tt < 60.0:
@@ -361,7 +367,7 @@ func _phase1() -> void:
 	Engine.time_scale = 1.0
 	await _do_interact(yard, ["pick_up_brick"], "Kuru kerpiçleri toplar")
 	await _wait(0.8)
-	_log("Görev 7 → 8 (eve taşı)", tut.step() == 7, tut.title())
+	_log("Kuru kerpiçler elde, görev 'eve taşı' sürüyor", tut.step() == 8, tut.title())
 	var site: ConstructionSite = world.call("active_site")
 	await _walk_to(site.delivery.global_position + Vector3(0, 0, 0.8), 1.0, 0.6, 40.0)
 	await _frames(10)
@@ -369,7 +375,7 @@ func _phase1() -> void:
 	await _wait(3.5)
 	_log("Kerpiçler duvara yerleşti", site.placed == n_wet, "yerleşen=%d" % site.placed)
 	_log("AKÇE: kerpiç başına 1 akçe + 'İlk akçeni kazan' görev ödülü (+3)", Game.money == n_wet + 3, "%d kerpiç → %d akçe" % [n_wet, Game.money])
-	_log("Görevler sırayla ilerledi: 10. görev 'İlk geliştirmeni al'", tut.active() and tut.step() == 9 and tut.wants_shop(), tut.title())
+	_log("Görevler sırayla ilerledi: 11. görev 'İlk geliştirmeni al'", tut.active() and tut.step() == 10 and tut.wants_shop(), tut.title())
 	await _shot("first_akce")
 	# yerleşim: kurutma alanı ve yanındaki kalıp tezgâhı (kullanıcının gösterdiği açı)
 	var lc := Camera3D.new()
@@ -409,7 +415,7 @@ func _phase1() -> void:
 	var m9 := Game.money
 	Game.buy_skill("hizli_kosu")
 	await _wait(0.9)
-	_log("Görev 'İlk geliştirmeni al' tamam: +5 akçe, sıradaki 'Duvara 10 kerpiç ör'", tut.step() == 10 and Game.money == m9 - 6 + 5, "%d → %d" % [m9, Game.money])
+	_log("Görev 'İlk geliştirmeni al' tamam: +5 akçe, sıradaki 'Duvara 10 kerpiç ör'", tut.step() == 11 and Game.money == m9 - 6 + 5, "%d → %d" % [m9, Game.money])
 	Game.tutorial_step = Game.TUTORIAL_DONE   # kalan testler görev ödüllerinden etkilenmesin
 	# --- Kilitli öğeler
 	_log("Kilitli: Su Dolabı (önce Kuyu Çıkrığı)", Game.skill_locked("oto_su") != "" and not Game.can_buy_skill("oto_su"), Game.skill_locked("oto_su"))

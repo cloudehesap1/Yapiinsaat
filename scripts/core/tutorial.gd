@@ -16,6 +16,7 @@ const QUESTS := [
 	["Çamuru karıştır", 0, 3],
 	["Çamuru kalıba dök", 0, 3],
 	["Kerpiçleri kurumaya diz", 0, 3],
+	["Kerpiçler kururken bir tur daha yap", 0, 5],
 	["Kuru kerpiçleri eve taşı", 0, 3],
 	["İlk akçeni kazan", 3, 5],
 	["İlk geliştirmeni al", 5, 5],
@@ -77,7 +78,7 @@ func reward_text() -> String:
 
 ## Görev geliştirme ekranında mı yapılır (arayüz "Geliştir" düğmesini parlatır)
 func wants_shop() -> bool:
-	return active() and Game.tutorial_step in [9, 11, 12, 13, 15, 16]
+	return active() and Game.tutorial_step in [10, 12, 13, 14, 16, 17]
 
 
 func notify_skills_opened() -> void:
@@ -144,6 +145,54 @@ func _chain_target() -> Interactable:
 	return tr
 
 
+## İkinci tur: kuruma beklenirken üretim zincirinin sıradaki adımı (kuru kerpiçlere bakmaz)
+func _round_target() -> Interactable:
+	var p := _p()
+	var tr := _trough()
+	match p.inv.kind:
+		BrickInventory.Kind.WATER, BrickInventory.Kind.SOIL, BrickInventory.Kind.STRAW:
+			return tr
+		BrickInventory.Kind.MUD:
+			return _mold_state_any([MoldStation.S.EMPTY])
+		BrickInventory.Kind.WET:
+			return _yard()
+	var m := _mold_state_any([MoldStation.S.POURED, MoldStation.S.FILLED, MoldStation.S.DEMOLDED])
+	if m != null:
+		return m
+	if tr.mud > 0 or tr.can_mix():
+		return tr
+	if tr.water <= 0:
+		return world.get("well")
+	if tr.soil <= 0:
+		return world.get("soil_pile")
+	return world.get("straw_pile")
+
+
+func _round_desc() -> String:
+	var p := _p()
+	var tr := _trough()
+	var nd := _yard().next_dry_in()
+	var wait := (" İlk kerpiçler: %d sn." % int(ceil(nd))) if nd < INF else ""
+	match p.inv.kind:
+		BrickInventory.Kind.WATER, BrickInventory.Kind.SOIL, BrickInventory.Kind.STRAW:
+			return "Tekneye dök." + wait
+		BrickInventory.Kind.MUD:
+			return "Çamuru kalıba dök." + wait
+		BrickInventory.Kind.WET:
+			return "Yaş kerpiçleri rafa diz." + wait
+	if _mold_state_any([MoldStation.S.POURED, MoldStation.S.FILLED, MoldStation.S.DEMOLDED]) != null:
+		return "Kalıbı doldur, kaldır." + wait
+	if tr.mud > 0:
+		return "Tekneden çamur al." + wait
+	if tr.can_mix():
+		return "Çamuru karıştır." + wait
+	if tr.water <= 0:
+		return "Kuyudan su çek." + wait
+	if tr.soil <= 0:
+		return "Bir kova toprak getir." + wait
+	return "Bir tutam saman ekle." + wait
+
+
 ## Görev kartındaki tek satırlık yönlendirme
 func desc() -> String:
 	if not active():
@@ -172,31 +221,33 @@ func desc() -> String:
 				return "Kalıbı doldur ve kaldır: 2 kerpiç çıkar."
 			return "Kalıptaki yaş kerpiçleri al."
 		7:
+			return _round_desc()
+		8:
 			if _carrying(BrickInventory.Kind.DRY):
 				return "Evin önündeki teslim alanına götür."
 			var nd := _yard().next_dry_in()
 			if _yard().dry_count() <= 0 and nd < INF:
-				return "Kerpiçler kuruyor (%d sn). Bu arada yeni çamur hazırla." % int(ceil(nd))
+				return "Kerpiçler kuruyor (%d sn), az kaldı." % int(ceil(nd))
 			return "Kuruyan kerpiçleri raftan topla."
-		8:
-			return "‘Teslim Et’e dokun: duvara oturan her kerpiç 1 akçe."
 		9:
-			return "Sağ üstteki ‘Geliştir’e dokun ve bir geliştirme al."
+			return "‘Teslim Et’e dokun: duvara oturan her kerpiç 1 akçe."
 		10:
-			return "Yapım zincirini tekrarla, kerpiçleri eve taşı. (%d / 10)" % mini(int(Game.stats.get("bricks_placed", 0)), 10)
+			return "Sağ üstteki ‘Geliştir’e dokun ve bir geliştirme al."
 		11:
-			return "Geliştir → Üretim: kova başına daha çok su ya da toprak."
+			return "Yapım zincirini tekrarla, kerpiçleri eve taşı. (%d / 10)" % mini(int(Game.stats.get("bricks_placed", 0)), 10)
 		12:
-			return "Geliştir → Üretim → Büyük Kalıplar."
+			return "Geliştir → Üretim: kova başına daha çok su ya da toprak."
 		13:
-			return "Geliştir → Taşıma → El Arabası: tek seferde çok kerpiç."
+			return "Geliştir → Üretim → Büyük Kalıplar."
 		14:
-			return "Duvarları yükselt. (%d / 40)" % mini(int(Game.stats.get("bricks_placed", 0)), 40)
+			return "Geliştir → Taşıma → El Arabası: tek seferde çok kerpiç."
 		15:
-			return "Geliştir → İşçiler: bir yardımcı tut."
+			return "Duvarları yükselt. (%d / 40)" % mini(int(Game.stats.get("bricks_placed", 0)), 40)
 		16:
-			return "Geliştir → İşçiler: ‹ › ile görev seç (su, toprak, kalıp…)."
+			return "Geliştir → İşçiler: bir yardımcı tut."
 		17:
+			return "Geliştir → İşçiler: ‹ › ile görev seç (su, toprak, kalıp…)."
+		18:
 			return "Çalışmaya devam et: her iş tecrübe (TP) kazandırır."
 	return ""
 
@@ -228,11 +279,13 @@ func target_node() -> Interactable:
 				return _yard()
 			var m := _mold_state_any([MoldStation.S.POURED, MoldStation.S.FILLED, MoldStation.S.DEMOLDED])
 			return m if m != null else _yard()
-		7, 8:
+		7:
+			return _round_target()
+		8, 9:
 			if _carrying(BrickInventory.Kind.DRY) or p.cart != null:
 				return site.delivery if site != null else null
 			return _yard()
-		10, 14, 17:
+		11, 15, 18:
 			return _chain_target()
 	return null
 
@@ -268,6 +321,7 @@ func _done(s: int) -> bool:
 	var any_skill := 0
 	for sd in Game.SKILLS:
 		any_skill += Game.skill(sd["id"])
+	var made := int(Game.stats.get("bricks_made", 0))
 	match s:
 		0:
 			return k == BrickInventory.Kind.WATER or tr.water > 0 or mud_later
@@ -284,29 +338,32 @@ func _done(s: int) -> bool:
 		6:
 			return yard_n > 0 or k == BrickInventory.Kind.DRY or delivered > 0 or placed > 0
 		7:
-			return delivered > 0 or placed > 0
+			# ikinci kalıp çıktı (ilk tur 2 kerpiç + ikinci tur) ya da zaten eve taşınmaya başlandı
+			return made >= 2 * Game.cavities() or delivered > 0 or placed > 0
 		8:
-			return Game.money >= 1 or placed > 0
+			return delivered > 0 or placed > 0
 		9:
-			return any_skill > 0
+			return Game.money >= 1 or placed > 0
 		10:
-			return placed >= 10
+			return any_skill > 0
 		11:
-			return Game.skill("kuyu") > 0 or Game.skill("toprak") > 0
+			return placed >= 10
 		12:
-			return Game.skill("coklu_kalip") > 0
+			return Game.skill("kuyu") > 0 or Game.skill("toprak") > 0
 		13:
-			return Game.skill("el_arabasi") > 0
+			return Game.skill("coklu_kalip") > 0
 		14:
-			return placed >= 40
+			return Game.skill("el_arabasi") > 0
 		15:
-			return Game.workers.size() > 0
+			return placed >= 40
 		16:
+			return Game.workers.size() > 0
+		17:
 			for w in Game.workers:
 				if str((w as Dictionary).get("task", "")) != "":
 					return true
 			return false
-		17:
+		18:
 			return Game.level() >= 3
 	return true
 
@@ -343,5 +400,5 @@ func _process(delta: float) -> void:
 
 func _guide() -> void:
 	var tg := target()
-	if tg != Vector3.INF and Game.tutorial_step <= 8:
+	if tg != Vector3.INF and Game.tutorial_step <= 9:
 		_p().guide_camera(tg)

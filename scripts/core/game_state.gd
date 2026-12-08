@@ -11,7 +11,7 @@ signal brick_rewarded(pos: Vector3)
 
 const SAVE_PATH := "user://brickforge_save.json"
 const SETTINGS_PATH := "user://settings.cfg"
-const SAVE_VERSION := 8
+const SAVE_VERSION := 9
 
 var world: Node = null
 var money := 0
@@ -30,7 +30,7 @@ var autotest := false
 var launch_mode := ""         # "" = ana menü, "new" = yeni oyun + sinematik, "continue"
 var settings := {"volume": 0.8, "shadows": true, "cam_sens": 1.0}
 
-const TUTORIAL_DONE := 18
+const TUTORIAL_DONE := 19
 const PRICE_MULT := [1.0, 1.75, 2.75, 4.0, 5.5, 7.5]
 
 ## Satın alınabilir her şey (ekipman, otomasyon, taşıma, yetenek). Her öğe oyunda gerçek
@@ -498,11 +498,14 @@ func apply_save(d: Dictionary) -> Dictionary:
 	has_bucket = true
 	# v8: 18 adımlı görev zinciri. Eski eğitimi (7 adım) bitirenler 9. görevden devam eder.
 	if ver >= 7 and ver < 8:
-		tutorial_step = 8 if tutorial_step >= 7 else 0
+		tutorial_step = 9 if tutorial_step >= 7 else 0
+	# v9: 8. sıraya "kururken bir tur daha" görevi eklendi
+	elif ver == 8 and tutorial_step >= 7:
+		tutorial_step += 1
 	# v7: yeni üretim döngüsü (kova → su → toprak → saman → karıştır). Eğitimi bitirmiş
 	# eski oyuncular eğitime düşmez; yarıda kalanlar yeni eğitime baştan başlar.
 	if ver < 7:
-		tutorial_step = 8 if (ver < 4 or tutorial_step >= 8) else 0
+		tutorial_step = 9 if (ver < 4 or tutorial_step >= 8) else 0
 	tutorial_step = clampi(tutorial_step, 0, TUTORIAL_DONE)
 	workers = []
 	for w in d.get("workers", []):

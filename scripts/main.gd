@@ -2,7 +2,7 @@ extends Node3D
 ## BrickForge ana dünyası: tüm sistemleri kurar ve birbirine bağlar.
 
 const PLAYER_SPAWN := Vector3(0.5, 0, 8.5)
-const MOLD_BASE := Vector3(-3.6, 0, -0.5)
+const MOLD_BASE := Vector3(8.6, 0, 2.2)
 const MOLD_STEP := 1.8
 const MAX_MOLDS := 4
 ## Oynanış alanı (usta bu dikdörtgenin dışına çıkamaz)
@@ -18,7 +18,6 @@ var well: Well
 var soil_pile: ResourcePile
 var straw_pile: ResourcePile
 var bucket_hook: BucketHook
-var store: BrickStore
 var machines: AutoMachines
 var workers: Array = []
 var _ready_done := false
@@ -37,7 +36,6 @@ var _ring: MeshInstance3D
 var _guide: Node3D
 var _reward_cool := 0.0
 var guide_target := Vector3.INF     # ekrandaki hedef işareti için (gizliyse INF)
-var pergola: Pergola
 var _idle_t := 0.0
 var state := "menu"          # menu / play
 var playing := false
@@ -121,10 +119,6 @@ func _build_stations() -> void:
 	mud_pit.name = "MixTrough"
 	mud_pit.position = Vector3(-7.2, 0, 2.4)
 	add_child(mud_pit)
-	pergola = Pergola.new()
-	pergola.name = "Pergola"
-	pergola.position = mud_pit.position
-	add_child(pergola)
 	well = Well.new()
 	well.name = "Well"
 	well.position = Vector3(-11.5, 0, 2.0)
@@ -143,10 +137,6 @@ func _build_stations() -> void:
 	bucket_hook.name = "BucketHook"
 	bucket_hook.position = Vector3(-12.9, 0, 3.7)
 	add_child(bucket_hook)
-	store = BrickStore.new()
-	store.name = "BrickStore"
-	store.position = Vector3(3.2, 0, -1.3)
-	add_child(store)
 	stone_pile = MudPit.new()
 	stone_pile.stone = true
 	stone_pile.name = "StonePile"
@@ -227,9 +217,9 @@ func _update_zones() -> void:
 		Vector4(-8.6, 2.4, 5.0, 1.0),     # tekne + kuyu
 		Vector4(-11.6, 1.6, 3.0, 1.0),
 		Vector4(-7.2, 6.6, 2.6, 0.9),     # toprak yığını
-		Vector4(-3.6, 2.8, 4.2, 1.0),     # kalıplar
+		Vector4(8.6, 4.4, 3.6, 1.0),      # kalıplar (kurutma alanının yanında)
 		Vector4(3.2, 2.2, 4.6, 1.0),      # kurutma
-		Vector4(4.4, -1.0, 3.2, 0.95),    # depo + hat sehpası
+		Vector4(6.4, 0.2, 2.6, 0.9),      # hat sehpası
 		Vector4(0.6, 7.6, 2.6, 0.8),      # giriş
 	]
 	for s in sites:
@@ -432,9 +422,6 @@ func _compute_objective() -> void:
 				elif yard.dry_count() > 0 and site.remaining_need(0) > 0:
 					t = "Kuruyan kerpiçleri topla"
 					target = yard.global_position
-				elif store.count > 0 and site.remaining_need(0) > 0:
-					t = "Depodaki kerpiçleri inşaata taşı"
-					target = store.global_position
 				elif site.remaining_need(0) <= 0:
 					t = "Kerpiç tamam — duvarlara diziliyor"
 					target = site.global_position
@@ -711,7 +698,6 @@ func serialize() -> Dictionary:
 		"site": site.serialize() if site != null else {},
 		"piles": piles,
 		"trough": mud_pit.serialize(),
-		"store": store.serialize(),
 		"line": automation.serialize(),
 		"workers": _workers_pos(),
 	}
@@ -728,7 +714,6 @@ func _workers_pos() -> Array:
 func _deserialize(d: Dictionary) -> void:
 	var elapsed := float(d.get("_elapsed", 0.0))
 	mud_pit.deserialize(d.get("trough", {}))
-	store.deserialize(d.get("store", {}))
 	automation.call_deferred("deserialize", d.get("line", {}))
 	var ms: Array = d.get("molds", [])
 	for i in range(mini(ms.size(), molds.size())):

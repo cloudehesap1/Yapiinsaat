@@ -80,6 +80,8 @@ func start_action(anim_name: String, commit: float, on_commit: Callable, events:
 		return false
 	velocity.x = 0
 	velocity.z = 0
+	if self is PlayerController:
+		Game.trace_event(anim_name)
 	return anim.play_action(anim_name, commit, on_commit, events, Game.action_speed(anim_name) * action_mult())
 
 
@@ -128,7 +130,7 @@ func max_speed(sprint: bool, run: bool) -> float:
 		var heavy := 0.05 * float(mini(inv.count, 12)) if BrickInventory.is_brick(inv.kind) else 0.0
 		return ((3.6 - heavy) if run else 1.45) * m
 	if sprint:
-		return 5.8 * m
+		return Game.sprint_speed() * m
 	return (3.9 if run else 1.6) * m
 
 

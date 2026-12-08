@@ -109,7 +109,7 @@ func desc() -> String:
 	var tr := _trough()
 	match Game.tutorial_step:
 		0:
-			return "Kuyunun yanındaki direkte asılı kovayı al."
+			return "Kuyunun yanında yerde duran kovayı al."
 		1:
 			if p.inv.kind == BrickInventory.Kind.WATER:
 				return "Suyu karıştırma teknesine dök."

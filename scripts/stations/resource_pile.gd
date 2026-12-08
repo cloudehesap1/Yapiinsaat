@@ -88,7 +88,7 @@ func get_action(a: Actor) -> Dictionary:
 	var lbl := "Toprak Al" if res == Res.SOIL else "Saman Al"
 	var k: int = BrickInventory.Kind.SOIL if res == Res.SOIL else BrickInventory.Kind.STRAW
 	if res == Res.SOIL and Well.needs_bucket(a):
-		return {"id": "take", "label": lbl, "enabled": false, "reason": "Önce kovayı al (kuyunun yanındaki direkte)"}
+		return {"id": "take", "label": lbl, "enabled": false, "reason": "Önce kovayı al (kuyunun yanında yerde)"}
 	if a.inv.is_empty():
 		return {"id": "take", "label": lbl, "enabled": true}
 	if a.inv.kind == k:

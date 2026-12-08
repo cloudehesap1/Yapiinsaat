@@ -11,6 +11,7 @@ var cam_pitch := -0.4
 var cam_dist := 5.0
 var move_input := Vector2.ZERO     # UI joystick: x sağ, y ileri
 var sprint := false
+var _kb_sprint := false
 var bot_active := false
 var bot_input := Vector2.ZERO
 var current_target: Interactable = null
@@ -97,7 +98,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			KEY_Q:
 				drop()
 			KEY_SHIFT:
-				sprint = not sprint
+				_kb_sprint = not _kb_sprint
 
 
 func _physics_process(delta: float) -> void:
@@ -105,6 +106,8 @@ func _physics_process(delta: float) -> void:
 	if not input_enabled:
 		inp = Vector2.ZERO
 	var mag := inp.length()
+	# Hızlı koşu düğmesi yok: yetenek alınmışsa joystick sonuna kadar itilince usta hızlı koşar
+	sprint = Game.can_sprint() and (mag > 0.93 or (_kb_sprint and mag > 0.6))
 	if not is_on_floor():
 		velocity.y -= gravity * delta
 	else:

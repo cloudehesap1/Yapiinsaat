@@ -282,8 +282,6 @@ func _build_hud() -> void:
 	_reason_lbl = UITheme.label(_reason_pill, "", 16, Color(1.0, 0.86, 0.7), "medium")
 	_drop_btn = _touch_button("Bırak", Vector2(112, 112), 1, 1, Vector2(-356, -138), _on_drop, 20)
 	_drop_lbl = _drop_btn.get_meta("label")
-	_sprint_btn = _touch_button("Koş", Vector2(100, 100), 1, 1, Vector2(-350, -268), _on_sprint, 20)
-	_sprint_lbl = _sprint_btn.get_meta("label")
 	# --- alt orta: elde taşınan
 	var cp := _panel(_hud)
 	_carry_panel = cp
@@ -620,8 +618,6 @@ func _process(delta: float) -> void:
 		_drop_btn.visible = true
 	else:
 		_drop_btn.visible = false
-	_sprint_lbl.text = "Koşu\nAÇIK" if player.sprint else "Koş"
-	_sprint_btn.modulate = Color(1.2, 1.1, 0.85) if player.sprint else Color(1, 1, 1)
 	# elde taşınan
 	if player.cart != null:
 		_carry_lbl.text = "El arabası  %d / %d kuru kerpiç" % [player.cart.load_count, player.cart.capacity()]
@@ -697,8 +693,7 @@ func _process(delta: float) -> void:
 			busy_m += 1
 	var drying := yard.count_state(DryingYard.Slot.DRYING) + yard.count_state(DryingYard.Slot.RESERVED)
 	var tr: MixTrough = world.get("mud_pit")
-	var st: BrickStore = world.get("store")
-	_prod_lbl.text = "Tekne   toprak %d · su %d · saman %d · çamur %d\nKalıp   %d boş · %d dolu · %d hazır\nKurutma   %d kuruyor · %d kuru · depo %d" % [tr.soil, tr.water, tr.straw, tr.mud, free_m, busy_m, ready_m, drying, yard.dry_count(), st.count]
+	_prod_lbl.text = "Tekne   toprak %d · su %d · saman %d · çamur %d\nKalıp   %d boş · %d dolu · %d hazır\nKurutma   %d kuruyor · %d kuru" % [tr.soil, tr.water, tr.straw, tr.mud, free_m, busy_m, ready_m, drying, yard.dry_count()]
 	# alınabilir yetenek işareti
 	var any := false
 	for sd in Game.SKILLS:

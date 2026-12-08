@@ -288,11 +288,11 @@ func _decide() -> void:
 				if plat != null and plat.get_action(self).get("enabled", false):
 					_go(plat, "load", "Kerpiçleri silindirli hatta yüklüyor")
 				else:
-					var store: BrickStore = world.get("store")
-					if store.space() > 0:
-						_go(store, "put", "Kerpiçleri depoya istifliyor")
+					var site0: ConstructionSite = world.call("active_site")
+					if site0 != null and site0.remaining_need(0) > 0:
+						_go(site0.delivery, "deliver", "Kerpiçleri inşaata taşıyor")
 					else:
-						_idle("Depo dolu")
+						_idle("Ev için kerpiç tamam")
 			elif not inv.is_empty():
 				_drop_any()
 			elif yard2.dry_count() > 0:
@@ -315,11 +315,8 @@ func _decide() -> void:
 			elif site.remaining_need(0) <= 0:
 				_idle("Ev için kerpiç tamam")
 			else:
-				var store2: BrickStore = world.get("store")
 				var yard3: DryingYard = world.get("yard")
-				if store2.count > 0:
-					_go(store2, "take", "Depodan kerpiç alıyor")
-				elif yard3.dry_count() > 0:
+				if yard3.dry_count() > 0:
 					_go(yard3, "collect", "Kuru kerpiç alıyor")
 				else:
 					_idle("Kuru kerpiç bekleniyor")
@@ -405,9 +402,9 @@ func _task_home(t: String) -> Vector3:
 		"kurutma":
 			p = (world.get("yard") as Node3D).global_position + Vector3(-3.2, 0, 0.0)
 		"toplama":
-			p = (world.get("store") as Node3D).global_position + Vector3(0, 0, 1.4)
+			p = (world.get("yard") as Node3D).global_position + Vector3(0, 0, -2.2)
 		"insaat":
-			p = (world.get("store") as Node3D).global_position + Vector3(-1.4, 0, -0.4)
+			p = (world.get("yard") as Node3D).global_position + Vector3(-1.6, 0, -2.4)
 		_:
 			p = Vector3(-1.5 + index * 0.9, 0, 6.5)
 	return p + Vector3(float(index % 3) * 0.5 - 0.5, 0, float(index / 3) * 0.5)

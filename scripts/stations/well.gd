@@ -152,7 +152,7 @@ func get_action(a: Actor) -> Dictionary:
 	if a.cart != null:
 		return {}
 	if needs_bucket(a):
-		return {"id": "draw", "label": "Su Çek", "enabled": false, "reason": "Önce kovayı al (kuyunun yanındaki direkte)"}
+		return {"id": "draw", "label": "Su Çek", "enabled": false, "reason": "Önce kovayı al (kuyunun yanında yerde)"}
 	if a.inv.is_empty():
 		return {"id": "draw", "label": "Su Çek", "enabled": true}
 	if a.inv.kind == BrickInventory.Kind.WATER:

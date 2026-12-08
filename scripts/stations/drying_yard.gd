@@ -28,11 +28,7 @@ func _ready() -> void:
 	_mm.material_override = Vis.brick_material(true)
 	add_child(_mm)
 	_rebuild()
-	var post_mat := Vis.wood_material(false)
-	Vis.cyl(self, 0.06, 0.07, 2.0, Vector3(-COLS * DX * 0.5 - 0.6, 1.0, -0.4), post_mat)
-	var board := Vis.box(self, Vector3(1.3, 0.6, 0.06), Vector3(-COLS * DX * 0.5 - 0.6, 1.8, -0.4), Vis.wood_material(true))
-	board.rotation.y = 0.3
-	Vis.label(self, "KURUTMA ALANI", Vector3(-COLS * DX * 0.5 - 0.6, 2.25, -0.4))
+	Vis.label(self, "KURUTMA ALANI", Vector3(0, 0.9, 0))
 	_timer_label = Vis.label(self, "", Vector3(0, 0.25, -DZ * 3.0 - 0.6), "info", 14.0)
 
 

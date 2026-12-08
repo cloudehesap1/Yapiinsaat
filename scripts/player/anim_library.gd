@@ -81,6 +81,150 @@ func setup(skeleton: Skeleton3D, root_for_tracks: Node, model_root: Node3D) -> b
 		if idx.has(k):
 			rest_contact[idx[k]] = (rest_global[idx[k]] as Transform3D).origin.dot(up_s)
 	_build_all()
+	# Kullanıcının verdiği gerçek Mixamo koşu klipleri (varsa prosedürel klibin yerine geçer)
+	if import_clip("run", "res://assets/character/anims/run.fbx"):
+		_alias("sprint", "run")
+	import_clip("carry_run", "res://assets/character/anims/carry_run.fbx")
+	return true
+
+
+var imported: Array[String] = []
+
+
+func _alias(dst: String, src: String) -> void:
+	if library.has_animation(dst):
+		library.remove_animation(dst)
+	library.add_animation(dst, library.get_animation(src))
+	if ground_speed.has(src):
+		ground_speed[dst] = ground_speed[src]
+
+
+static func _short(n: String) -> String:
+	var c := n.rfind(":")
+	if c >= 0:
+		n = n.substr(c + 1)
+	var i := n.to_lower().find("mixamorig")
+	if i >= 0:
+		n = n.substr(i + 9)
+		while n.length() > 0 and (n[0] == "_" or n[0] == ":" or n[0].is_valid_int()):
+			n = n.substr(1)
+	return n
+
+
+static func _find_node_of(n: Node, cls: String) -> Node:
+	if n.is_class(cls):
+		return n
+	for ch in n.get_children():
+		var r := _find_node_of(ch, cls)
+		if r != null:
+			return r
+	return null
+
+
+static func _xf_to(root: Node, n: Node) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var cur: Node = n
+	while cur != null and cur != root:
+		if cur is Node3D:
+			t = (cur as Node3D).transform * t
+		cur = cur.get_parent()
+	return t
+
+
+## Mixamo FBX klibini bu iskelete aktarır. Dönüşler dinlenme pozuna göre
+## (hedef = hedef_dinlenme · kaynak_dinlenme⁻¹ · kaynak) taşınır; kalçanın ileri
+## kayması (kök hareketi) çıkarılır, salınımı boy oranında korunur. Kök hareketinin
+## hızı, oyundaki gerçek hızla animasyon hızını eşlemek için saklanır.
+func import_clip(clip_name: String, path: String) -> bool:
+	if not ResourceLoader.exists(path):
+		return false
+	var ps := load(path) as PackedScene
+	if ps == null:
+		return false
+	var inst := ps.instantiate()
+	var ap := _find_node_of(inst, "AnimationPlayer") as AnimationPlayer
+	var sk := _find_node_of(inst, "Skeleton3D") as Skeleton3D
+	if ap == null or sk == null:
+		inst.free()
+		return false
+	var src: Animation = null
+	for ln in ap.get_animation_list():
+		if str(ln) != "RESET":
+			src = ap.get_animation(ln)
+			break
+	if src == null or src.length <= 0.05:
+		inst.free()
+		return false
+	var src_idx := {}
+	for b in range(sk.get_bone_count()):
+		src_idx[_short(sk.get_bone_name(b))] = b
+	var src_xf := _xf_to(inst, sk)
+	var anim := Animation.new()
+	anim.length = src.length
+	anim.loop_mode = Animation.LOOP_LINEAR
+	var ok_rot := 0
+	var speed := 0.0
+	for t in range(src.get_track_count()):
+		var ty := src.track_get_type(t)
+		if ty != Animation.TYPE_ROTATION_3D and ty != Animation.TYPE_POSITION_3D:
+			continue
+		var np := src.track_get_path(t)
+		var bn := _short(str(np.get_concatenated_subnames()))
+		if not idx.has(bn) or not src_idx.has(bn):
+			continue
+		var tb: int = idx[bn]
+		var sb: int = src_idx[bn]
+		var kc := src.track_get_key_count(t)
+		if kc == 0:
+			continue
+		var s_rest := sk.get_bone_rest(sb)
+		var t_rest: Transform3D = rest_local[tb]
+		if ty == Animation.TYPE_ROTATION_3D:
+			var nt := anim.add_track(Animation.TYPE_ROTATION_3D)
+			anim.track_set_path(nt, track_path[bn])
+			anim.track_set_interpolation_type(nt, Animation.INTERPOLATION_LINEAR)
+			var sq_inv := s_rest.basis.get_rotation_quaternion().inverse()
+			var tq := t_rest.basis.get_rotation_quaternion()
+			for k in range(kc):
+				var q: Quaternion = src.track_get_key_value(t, k)
+				anim.rotation_track_insert_key(nt, src.track_get_key_time(t, k), (tq * (sq_inv * q)).normalized())
+			ok_rot += 1
+		elif bn == "Hips":
+			# kalça: kaynak iskelet uzayı → karakter uzayı → hedef iskelet uzayı
+			var sp := sk.get_bone_parent(sb)
+			var pb := sk.get_bone_global_rest(sp).basis if sp >= 0 else Basis()
+			var to_char := src_xf.basis * pb
+			var p0: Vector3 = src.track_get_key_value(t, 0)
+			var p1: Vector3 = src.track_get_key_value(t, kc - 1)
+			var t0 := src.track_get_key_time(t, 0)
+			var t1 := src.track_get_key_time(t, kc - 1)
+			var drift_c := to_char * ((p1 - p0) / maxf(t1 - t0, 0.001))
+			drift_c.y = 0.0
+			var h_s := (src_xf * sk.get_bone_global_rest(sb).origin).y
+			var h_t := (rest_global[tb] as Transform3D).origin.dot(up_s)
+			var r := h_t / h_s if absf(h_s) > 0.0001 else 1.0
+			var base_c := to_char * s_rest.origin
+			var nt2 := anim.add_track(Animation.TYPE_POSITION_3D)
+			anim.track_set_path(nt2, track_path["Hips"])
+			anim.track_set_interpolation_type(nt2, Animation.INTERPOLATION_LINEAR)
+			for k in range(kc):
+				var tk := src.track_get_key_time(t, k)
+				var pc := to_char * (src.track_get_key_value(t, k) as Vector3) - drift_c * (tk - t0)
+				var off_c := pc - base_c
+				off_c.x = 0.0
+				off_c.z = 0.0
+				var off_s := (char_to_skel * off_c) * r
+				anim.position_track_insert_key(nt2, tk, t_rest.origin + _hips_local_offset(off_s))
+			speed = drift_c.length() * r
+	inst.free()
+	if ok_rot < 8:
+		return false
+	if library.has_animation(clip_name):
+		library.remove_animation(clip_name)
+	library.add_animation(clip_name, anim)
+	if speed > 0.001:
+		ground_speed[clip_name] = speed
+	imported.append(clip_name)
 	return true
 
 

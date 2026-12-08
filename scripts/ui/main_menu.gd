@@ -104,6 +104,8 @@ func _ready() -> void:
 	ver.offset_left = 80
 	ver.offset_top = -44
 	_build_confirm()
+	if Game.crash_report != "":
+		_build_crash_panel()
 
 
 func show_menu() -> void:
@@ -152,6 +154,41 @@ func _refresh_progress() -> void:
 	else:
 		UITheme.label(_progress, "Kerpiç ev tamamlandı", 19, UITheme.OK)
 	UITheme.label(_progress, "Yerleşen kerpiç: %d  ·  İşçi: %d" % [int(Game.stats.get("bricks_placed", 0)), Game.workers.size()], 16, UITheme.TEXT_DIM)
+
+
+## Önceki oturum beklenmedik kapandıysa: kısa rapor + tek dokunuşla kopyala
+func _build_crash_panel() -> void:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", UITheme.box(UITheme.BG_SOLID, UITheme.LINE, 14, 1, 20))
+	pc.anchor_left = 0.5
+	pc.anchor_right = 0.5
+	pc.anchor_top = 0.5
+	pc.anchor_bottom = 0.5
+	pc.offset_left = -330
+	pc.offset_right = 330
+	pc.offset_top = -150
+	pc.offset_bottom = 150
+	_root.add_child(pc)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	pc.add_child(vb)
+	UITheme.label(vb, "Oyun geçen sefer beklenmedik şekilde kapandı", 22, UITheme.TEXT, "title")
+	var l := UITheme.label(vb, "İlerlemen kaydedildi. Sorunu bulabilmem için \"Raporu Kopyala\"ya dokunup metni sohbete yapıştırman yeterli.", 17, UITheme.TEXT_DIM)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(600, 0)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 14)
+	hb.alignment = BoxContainer.ALIGNMENT_END
+	vb.add_child(hb)
+	var status := UITheme.label(vb, "", 15, UITheme.OK)
+	var copy := func():
+		DisplayServer.clipboard_set(Game.crash_report)
+		status.text = "Rapor kopyalandı."
+	var close := func():
+		pc.queue_free()
+		Game.crash_report = ""
+	UITheme.button(hb, "Kapat", close, Vector2(160, 56))
+	UITheme.button(hb, "Raporu Kopyala", copy, Vector2(230, 56))
 
 
 func _build_confirm() -> void:

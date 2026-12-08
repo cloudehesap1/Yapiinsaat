@@ -67,8 +67,8 @@ const SKILLS := [
 	{"id": "yuk_arabasi", "cat": "TAŞIMA", "name": "Dört Tekerli Yük Arabası", "base": 200, "max": 2, "req": ["el_arabasi", 5],
 		"desc": "Büyük, dayanıklı yük arabası: çok daha fazla kerpiç, daha hızlı yol."},
 	# --- YETENEKLER
-	{"id": "hizli_adimlar", "cat": "YETENEKLER", "name": "Hızlı Adımlar", "base": 25, "max": 5,
-		"desc": "Ustanın yürüme ve koşma hızı artar."},
+	{"id": "hizli_kosu", "cat": "YETENEKLER", "name": "Hızlı Koşu", "base": 6, "max": 5, "costs": [6, 20, 40, 70, 110],
+		"desc": "Joystick'i sonuna kadar it: usta hızlı koşar. Her seviye koşuyu biraz daha hızlandırır."},
 	{"id": "hizli_karistirma", "cat": "YETENEKLER", "name": "Güçlü Karıştırma", "base": 25, "max": 4,
 		"desc": "Çamur daha hızlı karıştırılır."},
 	{"id": "hizli_kaliplama", "cat": "YETENEKLER", "name": "Hızlı Kalıplama", "base": 20, "max": 5,
@@ -104,6 +104,9 @@ func _ready() -> void:
 	for s in SKILLS:
 		skills[s["id"]] = 0
 	load_settings()
+	if not autotest:
+		_check_last_session()
+		_mark_running(true)
 
 
 ## Usta seviyesi tecrübeden (TP) gelir: 2. seviye 60, 3. seviye 180, 4. seviye 360 TP…
@@ -147,6 +150,8 @@ func skill_cost(id: String) -> int:
 	var lv := skill(id)
 	if d.is_empty() or lv >= int(d["max"]):
 		return -1
+	if d.has("costs"):
+		return int((d["costs"] as Array)[mini(lv, (d["costs"] as Array).size() - 1)])
 	var c := float(d["base"]) * float(PRICE_MULT[mini(lv, PRICE_MULT.size() - 1)])
 	return int(round(c / 5.0) * 5.0)
 
@@ -183,7 +188,7 @@ func skill_effect(id: String, lv: int) -> String:
 		"silindir_hat": return "Hat yok" if lv == 0 else ["", "Hat kuruldu", "Hız %175", "Kapasite ×2", "Toplayıcı kol + uzun hat"][lv]
 		"el_arabasi": return "El arabası yok" if lv == 0 else "Araba %d kerpiç" % CART_CAPS[lv]
 		"yuk_arabasi": return "Yok" if lv == 0 else "Yük arabası %d kerpiç" % BIG_CART_CAPS[lv]
-		"hizli_adimlar": return "Hareket hızı %%%d" % int(100 * (1.0 + 0.07 * lv))
+		"hizli_kosu": return "Hızlı koşu kapalı" if lv <= 0 else "Hızlı koşu %%%d" % int(100 * sprint_speed() / 3.9)
 		"hizli_karistirma": return "Karıştırma hızı %%%d" % int(100 * (1.0 + 0.2 * lv))
 		"hizli_kaliplama": return "Kalıplama hızı %%%d" % int(100 * (1.0 + 0.15 * lv))
 		"camur_tasima": return "%d kalıplık çamur" % (1 + lv)
@@ -212,7 +217,10 @@ func cavities() -> int: return 3 + skill("coklu_kalip")
 func yard_rows() -> int: return 3 + skill("genis_kurutma")
 func dry_time() -> float: return 24.0 * (1.0 - 0.13 * skill("hizli_kurutma"))
 func carry_cap() -> int: return 10 + 2 * skill("guclu_kollar")
-func move_speed_mult() -> float: return 1.0 + 0.07 * skill("hizli_adimlar")
+func move_speed_mult() -> float: return 1.0 + 0.03 * skill("hizli_kosu")
+func can_sprint() -> bool: return skill("hizli_kosu") > 0
+## Hızlı koşu hızı (m/sn): ilk seviye 4.9, her seviye +0.35
+func sprint_speed() -> float: return 4.55 + 0.35 * skill("hizli_kosu")
 func has_cart() -> bool: return skill("el_arabasi") > 0
 func cart_tier() -> int: return 5 + skill("yuk_arabasi") if skill("yuk_arabasi") > 0 else skill("el_arabasi")
 func cart_cap() -> int:
@@ -464,7 +472,7 @@ func apply_save(d: Dictionary) -> Dictionary:
 	if d.has("skills"):
 		var sk: Dictionary = d["skills"]
 		# v7: eski adlar yeni katalogda
-		var ren := {"usta_tasiyici": "el_arabasi", "usta_organizasyonu": "silindir_hat"}
+		var ren := {"usta_tasiyici": "el_arabasi", "usta_organizasyonu": "silindir_hat", "hizli_adimlar": "hizli_kosu"}
 		for k in sk.keys():
 			var nk: String = ren.get(str(k), str(k))
 			if skills.has(nk):
@@ -550,3 +558,86 @@ func reset_save() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		save_game()
+	# Arka plana geçiş / düzgün kapanış "çökme" sayılmaz
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+		_mark_running(false)
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		_mark_running(true)
+
+
+# ------------------------------------------------------------------ çökme raporu
+## Oyun ön plandayken aniden kapanırsa bir sonraki açılışta kısa bir rapor gösterilir
+## (son durum kayıtları + motor günlüğü). Kullanıcı tek dokunuşla kopyalayıp iletebilir.
+const RUN_FLAG := "user://running.flag"
+const TRACE_PATH := "user://trace.txt"
+var crash_report := ""
+var _trace: PackedStringArray = []
+var _trace_t := 0.0
+var last_event := ""
+
+
+func _mark_running(on: bool) -> void:
+	if autotest:
+		return
+	if on:
+		var f := FileAccess.open(RUN_FLAG, FileAccess.WRITE)
+		if f != null:
+			f.store_string(Time.get_datetime_string_from_system())
+			f.close()
+	elif FileAccess.file_exists(RUN_FLAG):
+		DirAccess.remove_absolute(RUN_FLAG)
+
+
+func _check_last_session() -> void:
+	if not FileAccess.file_exists(RUN_FLAG):
+		return
+	var lines: Array[String] = []
+	lines.append("BrickForge çökme raporu · %s · %s %s" % [Time.get_datetime_string_from_system(), OS.get_name(), OS.get_model_name()])
+	lines.append("GPU: %s" % RenderingServer.get_video_adapter_name())
+	if FileAccess.file_exists(TRACE_PATH):
+		lines.append("--- son durum")
+		var tf := FileAccess.open(TRACE_PATH, FileAccess.READ)
+		if tf != null:
+			var tl := tf.get_as_text().split("\n", false)
+			for i in range(maxi(0, tl.size() - 14), tl.size()):
+				lines.append(tl[i])
+			tf.close()
+	# önceki oturumun motor günlüğü (Godot açılışta eskisini tarihli ada taşır)
+	var newest := ""
+	var d := DirAccess.open("user://logs")
+	if d != null:
+		for fn in d.get_files():
+			if fn.ends_with(".log") and fn != "godot.log" and fn > newest:
+				newest = fn
+	if newest != "":
+		var lf := FileAccess.open("user://logs/" + newest, FileAccess.READ)
+		if lf != null:
+			var ll := lf.get_as_text().split("\n", false)
+			lines.append("--- günlük (%s)" % newest)
+			for i in range(maxi(0, ll.size() - 24), ll.size()):
+				lines.append(ll[i].substr(0, 200))
+			lf.close()
+	crash_report = "\n".join(lines)
+
+
+func trace_event(e: String) -> void:
+	last_event = e
+
+
+func _process(delta: float) -> void:
+	if autotest:
+		return
+	_trace_t += delta
+	if _trace_t < 5.0:
+		return
+	_trace_t = 0.0
+	var line := "%s fps=%d mem=%dMB vmem=%dMB node=%d obj=%d akçe=%d olay=%s" % [Time.get_time_string_from_system(), int(Engine.get_frames_per_second()),
+		int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0), int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0),
+		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_COUNT)), money, last_event]
+	_trace.append(line)
+	if _trace.size() > 30:
+		_trace = _trace.slice(_trace.size() - 30)
+	var f := FileAccess.open(TRACE_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string("\n".join(_trace))
+		f.close()

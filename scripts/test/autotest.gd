@@ -192,9 +192,11 @@ func _phase1() -> void:
 	_log("Başlangıçta yalnızca yaşlı usta var", _humans() == 1, "insan=%d" % _humans())
 	await _wait(1.5)
 	var ms: MenuMudScene = world.get("menu_scene")
-	var perg: Pergola = world.get("pergola")
 	var tr: MixTrough = world.get("mud_pit")
-	_log("Çardak karıştırma teknesinin üstünde", perg != null and Vector2(perg.global_position.x - tr.global_position.x, perg.global_position.z - tr.global_position.z).length() < 0.05, "")
+	_log("Çardak, kova direği, kerpiç deposu ve boş tabela kaldırıldı", world.get("pergola") == null and world.get("store") == null and get_tree().root.find_children("Pergola", "", true, false).is_empty(), "")
+	var yd: DryingYard = world.get("yard")
+	var m0: MoldStation = world.get("molds")[0]
+	_log("Kalıp tezgâhı kurutma alanının yanında", absf(m0.global_position.x - (yd.global_position.x + DryingYard.COLS * DryingYard.DX * 0.5)) < 3.5 and absf(m0.global_position.z - yd.global_position.z) < 1.0, str(m0.global_position))
 	_log("Menüde usta teknede çamur karıyor", ms != null and ms.active and p.rig.anim_player.current_animation == "mix_mud" and ms._hoe.visible, "anim=%s" % p.rig.anim_player.current_animation)
 	_log("Sahnede 3D yazı yok (etiketler 2D)", get_tree().root.find_children("*", "Label3D", true, false).is_empty(), "")
 	await _shot("menu")
@@ -231,6 +233,11 @@ func _phase1() -> void:
 	await _wait(4.0)
 	_log("Baloncuk birkaç saniye sonra kendiliğinden kapanır", not ui._bubble.visible, "")
 	_log("Karakter: Mixamo FBX yüklendi", rig != null and rig.ok and lib != null and lib.missing.is_empty(), "klip=%d" % lib.library.get_animation_list().size())
+	var gs_run := float(lib.ground_speed.get("run", 0.0)) * rig.world_scale if lib != null else 0.0
+	var gs_carry := float(lib.ground_speed.get("carry_run", 0.0)) * rig.world_scale if lib != null else 0.0
+	_log("Gerçek koşu animasyonları (Running 3 / Running 2) yüklendi", lib != null and "run" in lib.imported and "carry_run" in lib.imported, "aktarılan=%s" % (str(lib.imported) if lib != null else "-"))
+	_log("Koşu animasyon hızları makul (m/sn)", gs_run > 1.2 and gs_run < 7.0 and gs_carry > 1.2 and gs_carry < 7.0, "koşu=%.2f yüklü=%.2f" % [gs_run, gs_carry])
+	_log("Bellek: başlangıç düğüm/nesne", true, "düğüm=%d nesne=%d bellek=%dMB" % [int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)])
 	_log("Yeni animasyonlar hazır (kuyu, kova, karıştırma)", lib.library.has_animation("draw_water") and lib.library.has_animation("scoop") and lib.library.has_animation("mix_batch"), "")
 	# --- Hareket
 	var m := _hist_mark()
@@ -305,9 +312,9 @@ func _phase1() -> void:
 	await _go_use(tr, ["scoop"], "Kovayla tekneden çamur alır")
 	_log("Kovada çamur", p.inv.kind == BrickInventory.Kind.MUD and tr.mud == 1, "")
 	var mold: MoldStation = world.get("molds")[0]
-	await _walk_to(Vector3(-8.3, 0, -0.5), 0.8, 0.4, 15.0)
-	await _walk_to(Vector3(-4.6, 0, -1.4), 0.8, 0.4, 15.0)
-	await _walk_to(mold.global_position + Vector3(1.0, 0, 0.0), 0.5, 0.45)
+	await _walk_to(Vector3(-4.0, 0, 0.5), 1.0, 0.5, 15.0)
+	await _walk_to(Vector3(6.4, 0, 0.6), 1.0, 0.5, 20.0)
+	await _walk_to(mold.global_position + Vector3(-1.0, 0, 0.0), 0.5, 0.45)
 	var t0 := Time.get_ticks_msec()
 	await _do_interact(mold, ["pour_mud", "fill_mold"], "Kalıba döker ve doldurur")
 	var pour_ms_1 := Time.get_ticks_msec() - t0
@@ -339,6 +346,17 @@ func _phase1() -> void:
 	_log("AKÇE: kerpiç başına 1 akçe", Game.money == n_wet, "%d kerpiç → %d akçe" % [n_wet, Game.money])
 	_log("Eğitim tamamlandı (7 adım)", not tut.active() and Game.tutorial_step == 7, "")
 	await _shot("first_akce")
+	# yerleşim: kurutma alanı ve yanındaki kalıp tezgâhı (kullanıcının gösterdiği açı)
+	var lc := Camera3D.new()
+	world.add_child(lc)
+	lc.fov = 58.0
+	lc.global_position = Vector3(1.0, 4.2, -5.5)
+	lc.look_at(Vector3(4.5, 0.0, 3.0), Vector3.UP)
+	lc.make_current()
+	await _frames(6)
+	await _shot("layout")
+	p.camera.make_current()
+	lc.queue_free()
 	var money_a := Game.money
 	_log("Aynı kerpiç ikinci kez ödül vermez", not Game.reward_brick(site.index, 0) and Game.money == money_a, "")
 	# --- İlk geliştirmeye yetecek akçe: geliştirme ekranı kendiliğinden, animasyonla açılır
@@ -411,7 +429,6 @@ func _phase1() -> void:
 	for i in range(8):
 		yard.slots[i] = {"s": DryingYard.Slot.DRY, "t": 99.0}
 		yard._refresh(i)
-	var store: BrickStore = world.get("store")
 	var del0 := site.delivered[0]
 	var store_peak := 0
 	Engine.time_scale = 3.0
@@ -419,9 +436,9 @@ func _phase1() -> void:
 	while tt < 60.0 and site.delivered[0] - del0 < 4:
 		await _wait(0.5)
 		tt += 0.5
-		store_peak = maxi(store_peak, store.count)
+		store_peak = maxi(store_peak, (ws[3] as Worker).jobs_done)
 	Engine.time_scale = 1.0
-	_log("İşçi: kuruyan kerpiçleri topladı (depo)", store_peak > 0 or (ws[3] as Worker).jobs_done >= 2, "depo en çok=%d" % store_peak)
+	_log("İşçi: kuruyan kerpiçleri topladı", (ws[3] as Worker).jobs_done >= 1, "iş=%d" % (ws[3] as Worker).jobs_done)
 	_log("İşçi: kerpiçleri inşaata taşıdı", site.delivered[0] > del0, "teslim +%d" % (site.delivered[0] - del0))
 	# işçileri görevsiz bırak (sonraki testleri etkilemesin)
 	for i in range(5):
@@ -433,7 +450,7 @@ func _phase1() -> void:
 	var tcap0 := tr.cap()
 	var sp0 := p.max_speed(false, true)
 	for id in ["kuyu", "toprak", "tekne", "coklu_kalip", "verimli_uretim", "genis_kurutma", "kolay_toplama",
-			"hizli_adimlar", "hizli_karistirma", "hizli_kaliplama", "camur_tasima", "guclu_kollar", "usta_elleri",
+			"hizli_kosu", "hizli_karistirma", "hizli_kaliplama", "camur_tasima", "guclu_kollar", "usta_elleri",
 			"hizli_kurutma", "otomasyon_verimi", "usta_insaatci", "usta_teknigi"]:
 		var lv0 := Game.skill(id)
 		var okb := Game.buy_skill(id)
@@ -445,7 +462,9 @@ func _phase1() -> void:
 	_log("Kuyu Çıkrığı: kovada daha çok su", Game.water_per_trip() == wpt0 + 1 and well._built_lv == 1, "%d → %d" % [wpt0, Game.water_per_trip()])
 	_log("Karıştırma Teknesi: kapasite arttı, tekne büyüdü", tr.cap() > tcap0 and tr._built_lv == 1, "%d → %d" % [tcap0, tr.cap()])
 	_log("Toprak Düzeneği: yığın donatıldı", soil._built_lv == 1, "")
-	_log("Hızlı Adımlar: hareket hızı arttı", p.max_speed(false, true) > sp0 * 1.05, "")
+	_log("Hızlı Koşu: yetenekle açılır, koşudan hızlı", Game.can_sprint() and p.max_speed(true, true) > sp0 * 1.2, "%.2f → %.2f" % [sp0, p.max_speed(true, true)])
+	_log("Hızlı Koşu fiyatları 6 · 20 · 40 · 70 · 110", (Game.skill_def("hizli_kosu")["costs"] as Array) == [6, 20, 40, 70, 110], "")
+	_log("Ekranda 'Koş' düğmesi yok", ui._sprint_btn == null, "")
 	var vis_molds := 0
 	for mm in world.get("molds"):
 		if (mm as MoldStation).visible:
@@ -460,7 +479,8 @@ func _phase1() -> void:
 	await _go_use(tr, ["scoop"], "Çift kovayla çamur alır")
 	_log("Çift Kova: 2 kalıplık çamur", p.inv.kind == BrickInventory.Kind.MUD and p.inv.count == 2, "çamur=%d" % p.inv.count)
 	var mold2: MoldStation = world.get("molds")[1]
-	await _walk_to(mold2.global_position + Vector3(1.0, 0, 0.0), 0.5, 0.45)
+	await _walk_to(Vector3(-3.0, 0, 4.2), 1.0, 0.5, 15.0)
+	await _walk_to(mold2.global_position + Vector3(-1.0, 0, 0.0), 0.5, 0.45, 30.0)
 	t0 = Time.get_ticks_msec()
 	await _do_interact(mold2, ["pour_mud", "fill_mold"], "Kalıba döker (Hızlı Kalıplama sonrası)")
 	var pour_ms_2 := Time.get_ticks_msec() - t0
@@ -569,6 +589,7 @@ func _phase1() -> void:
 	var f2 := FileAccess.open("user://autotest_phase2", FileAccess.WRITE)
 	f2.store_string("1")
 	f2.close()
+	_log("Bellek: 1. evre sonu düğüm/nesne", Performance.get_monitor(Performance.OBJECT_NODE_COUNT) < 60000, "düğüm=%d nesne=%d bellek=%dMB" % [int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)])
 	_write_results("user://autotest_results_phase1.json")
 	print("AUTOTEST PHASE1 DONE fails=%d" % fails)
 	world.set("allow_save_in_test", false)

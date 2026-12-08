@@ -21,6 +21,8 @@ var _spring: SpringArm3D
 var _scan_t := 0.0
 var _turning := 0.0
 var world: Node = null
+var input_enabled := true
+var _guide_tw: Tween
 
 
 func _ready() -> void:
@@ -59,8 +61,9 @@ func _apply_cam() -> void:
 
 
 func rotate_camera(dx: float, dy: float) -> void:
-	cam_yaw -= dx * 0.006
-	cam_pitch -= dy * 0.005
+	var k := float(Game.settings.get("cam_sens", 1.0))
+	cam_yaw -= dx * 0.006 * k
+	cam_pitch -= dy * 0.005 * k
 	_apply_cam()
 
 
@@ -83,6 +86,8 @@ func _keyboard_input() -> Vector2:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if not input_enabled:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_E, KEY_SPACE:
@@ -95,6 +100,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	var inp := bot_input if bot_active else (move_input + _keyboard_input()).limit_length(1.0)
+	if not input_enabled:
+		inp = Vector2.ZERO
 	var mag := inp.length()
 	if not is_on_floor():
 		velocity.y -= gravity * delta
@@ -247,6 +254,26 @@ func drop() -> bool:
 		Sfx.play("brick_down", spot, -3.0)
 	start_action("place_brick", 0.5, commit)
 	return true
+
+
+## Eğitim: kamerayı yumuşakça hedefe çevir (oyuncunun kontrolünü kilitlemez)
+func guide_camera(target: Vector3) -> void:
+	var d := target - global_position
+	d.y = 0
+	if d.length() < 1.0:
+		return
+	var want := atan2(-d.x, -d.z)
+	var start := cam_yaw
+	var delta_y := angle_difference(start, want)
+	if absf(delta_y) < 0.35:
+		return
+	if _guide_tw != null and _guide_tw.is_valid():
+		_guide_tw.kill()
+	_guide_tw = create_tween()
+	var step := func(t: float):
+		cam_yaw = start + delta_y * t
+		_apply_cam()
+	_guide_tw.tween_method(step, 0.0, 1.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
 func snap_camera() -> void:

@@ -32,6 +32,7 @@ var action_commit := 0.0
 var action_committed := false
 var action_cb: Callable
 var action_events: Array = []   # [[zaman, Callable, tetiklendi?], ...]
+var action_speed := 1.0
 var _transition := ""        # start_walk / stop_walk geçici klibi
 var _transition_left := 0.0
 var _prev_moving := false
@@ -83,7 +84,7 @@ func _play(n: String, speed_scale := 1.0) -> void:
 
 ## Aksiyon başlat. commit: işlem anı (sn). on_commit: o anda çağrılır.
 ## events: [[zaman, Callable], ...] görsel olaylar (ör. çamur aktarma)
-func play_action(n: String, commit: float, on_commit: Callable, events: Array = []) -> bool:
+func play_action(n: String, commit: float, on_commit: Callable, events: Array = [], speed_mult := 1.0) -> bool:
 	if ap == null or not ap.has_animation(n):
 		# Animasyon yoksa da oyun mantığı bozulmasın
 		if on_commit.is_valid():
@@ -101,7 +102,8 @@ func play_action(n: String, commit: float, on_commit: Callable, events: Array = 
 	for e in events:
 		action_events.append([e[0], e[1], false])
 	_transition = ""
-	_play(n, 1.0)
+	action_speed = maxf(0.1, speed_mult)
+	_play(n, action_speed)
 	return true
 
 
@@ -120,7 +122,7 @@ func _process(delta: float) -> void:
 	if ap == null:
 		return
 	if action != "":
-		action_time += delta
+		action_time += delta * action_speed
 		for e in action_events:
 			if not e[2] and action_time >= e[0]:
 				e[2] = true

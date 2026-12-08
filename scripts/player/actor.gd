@@ -68,7 +68,7 @@ func start_action(anim_name: String, commit: float, on_commit: Callable, events:
 		return false
 	velocity.x = 0
 	velocity.z = 0
-	return anim.play_action(anim_name, commit, on_commit, events)
+	return anim.play_action(anim_name, commit, on_commit, events, Game.action_speed(anim_name))
 
 
 ## Aksiyon bittiğinde aynı istasyonda otomatik devam (ör. dök → doldur)
@@ -104,14 +104,15 @@ func carry_state() -> int:
 
 
 func max_speed(sprint: bool, run: bool) -> float:
+	var m := Game.move_speed_mult()
 	if cart != null:
-		return 2.9 if run else 1.5
+		return (2.9 if run else 1.5) * m
 	if not inv.is_empty():
-		var heavy := 0.06 * float(inv.count) if BrickInventory.is_brick(inv.kind) else 0.0
-		return (3.6 - heavy) if run else 1.45
+		var heavy := 0.05 * float(mini(inv.count, 12)) if BrickInventory.is_brick(inv.kind) else 0.0
+		return ((3.6 - heavy) if run else 1.45) * m
 	if sprint:
-		return 5.8
-	return 3.9 if run else 1.6
+		return 5.8 * m
+	return (3.9 if run else 1.6) * m
 
 
 func _footsteps(delta: float, spd: float) -> void:

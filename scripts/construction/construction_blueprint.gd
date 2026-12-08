@@ -248,7 +248,8 @@ static func make(i: int) -> ConstructionBlueprint:
 			b.line_wall(8, 3, 16, 0, 15, 2, [["front", 4, 12, 0, 10]], true)
 	b.finalize()
 	var n := b.brick_count()
-	b.reward = int(60 + n * 3.2 + i * 40)
+	# Tamamlama bonusu: tuğla başına kazanılan 1 akçenin üstüne eklenir
+	b.reward = int(10 + n * 0.25 + i * 5)
 	b.xp = n + 50 * (i + 1)
 	return b
 

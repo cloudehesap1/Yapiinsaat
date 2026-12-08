@@ -227,6 +227,7 @@ func _process(delta: float) -> void:
 	_sfx_cool -= delta
 	if not active or complete:
 		return
+	placement_interval = Game.placement_interval()
 	_acc += delta
 	waiting_mat = -1
 	while _acc >= placement_interval and launched < total() and _inflight < 8:
@@ -288,6 +289,8 @@ func _on_land(i: int) -> void:
 	while placed < total() and _landed[placed] == 1:
 		var m: int = bp.mats[placed]
 		_vis_count[m] += 1
+		# Her tuğla yalnızca bir kez 1 akçe kazandırır (kimlik: proje + plan sırası)
+		Game.reward_brick(index, placed, global_transform * bp.bricks[placed].origin)
 		placed += 1
 	if placed != before:
 		for m in range(2):
@@ -493,6 +496,11 @@ func deserialize(d: Dictionary) -> void:
 	delivered = [int(dl[0]), int(dl[1])]
 	launched = clampi(n, 0, total())
 	_set_placed_count(launched)
+	if Game.migrated_from > 0 and Game.migrated_from < 4:
+		Game.mark_rewarded_upto(index, launched)   # eski kayıt: geçmiş tuğlalar için ödül yok
+	else:
+		for i in range(launched):
+			Game.reward_brick(index, i)            # kayıt anında havada olanlar; verilmişse tekrar verilmez
 	_update_ghost_row()
 	_update_pile()
 	if placed >= total() and total() > 0:

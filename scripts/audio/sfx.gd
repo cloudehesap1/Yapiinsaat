@@ -29,6 +29,8 @@ func _ready() -> void:
 	streams["wind"] = _make(3.0, _wind, true)
 	streams["splat"] = _make(0.3, _splat)
 	streams["cart"] = _make(0.6, _cart, true)
+	streams["tick"] = _make(0.12, _tick)
+	streams["task"] = _make(0.9, _task)
 	for i in range(10):
 		var p := AudioStreamPlayer3D.new()
 		p.unit_size = 6.0
@@ -187,6 +189,21 @@ func _wind(t: float, d: float) -> float:
 
 func _splat(t: float, d: float) -> float:
 	return _lowpass(_noise(), 0.15) * exp(-t * 14.0) * 1.5
+
+
+func _tick(t: float, d: float) -> float:
+	return (sin(TAU * 2093.0 * t) * 0.5 + sin(TAU * 3136.0 * t) * 0.25) * exp(-t * 38.0) * 0.35
+
+
+func _task(t: float, d: float) -> float:
+	var v := 0.0
+	var notes := [392.0, 523.25, 659.25]
+	for i in range(3):
+		var st := i * 0.11
+		if t >= st:
+			var tt := t - st
+			v += sin(TAU * notes[i] * tt) * exp(-tt * 4.0) * 0.2
+	return v
 
 
 func _cart(t: float, d: float) -> float:

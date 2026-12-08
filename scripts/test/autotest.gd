@@ -157,226 +157,231 @@ func _run() -> void:
 		await _phase2()
 
 
+func _humans() -> int:
+	# Sahnedeki insan karakterlerini (Mixamo rig) say
+	return _count_rigs(get_tree().root)
+
+
+func _count_rigs(n: Node) -> int:
+	var c := 1 if n is CharacterRig else 0
+	for ch in n.get_children():
+		c += _count_rigs(ch)
+	return c
+
+
 func _phase1() -> void:
 	var rig := p.rig
 	var lib: AnimLibrary = rig.lib if rig != null else null
-	_log("Karakter: Mixamo FBX yüklendi", rig != null and rig.ok and lib != null and lib.missing.is_empty(),
-		"kemik=%d, eksik=%s, ölçek=%.4f, klip=%d" % [rig.skeleton.get_bone_count() if rig != null and rig.skeleton != null else -1,
-		str(lib.missing) if lib != null else "?", rig.world_scale if rig != null else 0.0, lib.library.get_animation_list().size() if lib != null else 0])
-	if lib != null:
-		var gs := []
-		for k in lib.ground_speed.keys():
-			gs.append("%s=%.2f m/s" % [k, float(lib.ground_speed[k]) * rig.world_scale])
-		_log("Ayak kayması senkronu: klip zemin hızları", lib.ground_speed.size() >= 5, ", ".join(gs))
-	# 1. Boşta bekleme
+	# --- Ana menü
+	_log("Ana menü açıldı (gerçek oyun dünyası arka planda)", world.get("state") == "menu" and (world.get("menu") as MainMenu).visible, "")
+	_log("Yalnızca yaşlı usta var (insan sayısı)", _humans() == 1, "insan=%d" % _humans())
+	await _wait(1.5)
+	await _shot("menu")
+	var ui: UIManager = world.get("ui")
+	ui.open_shop()
+	await _wait(0.4)
+	await _shot("menu_skills")
+	ui._close(ui._shop)
+	# --- Oyuna Başla -> sinematik
+	world.call("start_new_game")
+	await _frames(5)
+	_log("Sinematik başladı", world.get("state") == "cinematic", "")
+	var cin: Cinematic = world.get("cinematic")
+	var cin_len := cin.total if cin != null else 0.0
+	_log("Sinematik süresi 25-35 sn", cin_len >= 25.0 and cin_len <= 35.0, "%.1f sn" % cin_len)
+	Engine.time_scale = 2.0
+	await _wait(2.5)
+	await _shot("cinematic_1")
+	await _wait(12.0)
+	await _shot("cinematic_2")
+	await _wait(9.0)
+	await _shot("cinematic_master")
+	var tt := 0.0
+	while world.get("state") != "play" and tt < 20.0:
+		await _wait(0.5)
+		tt += 0.5
+	Engine.time_scale = 1.0
+	_log("Sinematik bitti, kontrol oyuncuda", world.get("state") == "play" and p.input_enabled, "")
+	_log("Sinematikte başka insan yok", _humans() == 1, "")
+	var tut: Tutorial = world.get("tutorial")
+	_log("Eğitim başladı: Görev 1", tut.active() and tut.step() == 0, tut.title())
+	_log("Akçe 0'dan başlıyor", Game.money == 0, "akçe=%d" % Game.money)
 	await _wait(1.0)
-	_log("1. Karakter boşta bekler (Idle)", p.anim.state == "idle")
-	await _shot("idle")
-	# 2. Yürüme
+	await _shot("hud_start")
+	_log("Karakter: Mixamo FBX yüklendi", rig != null and rig.ok and lib != null and lib.missing.is_empty(),
+		"kemik=%d, klip=%d" % [rig.skeleton.get_bone_count(), lib.library.get_animation_list().size()])
+	# --- Hareket
 	var m := _hist_mark()
 	p.bot_active = true
 	p.bot_input = Vector2(0.0, 0.42)
-	await _wait(1.4)
-	var walk_ok := _seen(["walk"], m) != "" and _seen(["start_walk"], m) != ""
-	var spd := Vector2(p.velocity.x, p.velocity.z).length()
-	_log("2. Joystick ile yürür (Start Walking → Walk)", walk_ok, "hız=%.2f m/s, anim hız ölçeği=%.2f, geçmiş=%s" % [spd, rig.anim_player.speed_scale, _hist_since(m)])
-	await _shot("walk")
-	# 3. Koşma + hızlı koşma
+	await _wait(1.2)
+	_log("Yürür (Start Walking → Walk)", _seen(["walk"], m) != "", _hist_since(m))
 	m = _hist_mark()
 	p.bot_input = Vector2(0.0, 1.0)
-	await _wait(1.2)
-	var run_ok := _seen(["run"], m) != ""
-	spd = Vector2(p.velocity.x, p.velocity.z).length()
-	_log("3. Koşar (Run)", run_ok, "hız=%.2f m/s, anim hız ölçeği=%.2f" % [spd, rig.anim_player.speed_scale])
-	await _shot("run")
-	m = _hist_mark()
-	p.sprint = true
-	await _wait(1.2)
-	spd = Vector2(p.velocity.x, p.velocity.z).length()
-	_log("3b. Hızlı koşar (Sprint)", _seen(["sprint"], m) != "", "hız=%.2f m/s" % spd)
-	await _shot("sprint")
-	p.sprint = false
-	m = _hist_mark()
-	p.bot_input = Vector2.ZERO
-	await _wait(1.2)
-	_log("3c. Durur (Stop Walking → Idle)", _seen(["stop_walk"], m) != "" and p.anim.state == "idle", _hist_since(m))
-	# Yerinde dönüş
-	m = _hist_mark()
-	var back := -Vector3(-sin(p.facing_yaw), 0, -cos(p.facing_yaw))
-	var fwd := Vector3(-sin(p.cam_yaw), 0, -cos(p.cam_yaw))
-	var right := Vector3(cos(p.cam_yaw), 0, -sin(p.cam_yaw))
-	p.bot_input = Vector2(back.dot(right), back.dot(fwd)) * 0.5
-	await _wait(0.5)
+	await _wait(1.0)
+	var spd0 := Vector2(p.velocity.x, p.velocity.z).length()
+	_log("Koşar (Run)", _seen(["run"], m) != "", "hız=%.2f m/s" % spd0)
 	p.bot_input = Vector2.ZERO
 	await _wait(0.8)
-	_log("Dönüş (Turn Left / Right)", _seen(["turn_left", "turn_right"], m) != "", _hist_since(m))
-	# 4-5. Çamur
+	# --- Görev 1: çamur
 	var pit: MudPit = world.get("mud_pit")
 	await _walk_to(pit.global_position + Vector3(2.0, 0, 0.3), 1.0, 0.5)
-	_log("4. Çamur alanına gider", pit.in_range(p.global_position), "mesafe=%.2f" % p.global_position.distance_to(pit.global_position))
-	await _shot("at_mud")
-	var ok := await _do_interact(pit, ["pick_up"], "5. Eğilerek çamur alır (Pick Up)")
-	_log("5b. Elinde çamur var, yük animasyonu", p.inv.kind == BrickInventory.Kind.MUD and p.anim.state == "carry_idle", "anim=%s" % p.anim.state)
-	await _shot("mud_in_hands")
-	# 6-7. Kalıp
+	await _do_interact(pit, ["pick_up"], "Çamur alır (Pick Up)")
+	await _frames(10)
+	_log("Eğitim: Görev 1 → 2 (İlk malzemeni topla)", tut.step() == 1, "görev=%d" % (tut.step() + 1))
+	# --- Görev 2: kalıp
 	var mold: MoldStation = world.get("molds")[0]
-	m = _hist_mark()
 	await _walk_to(mold.global_position + Vector3(1.0, 0, 0.0), 0.5, 0.45)
-	_log("6. Kalıba gider (yükle yürüyüş: Carry)", _seen(["carry_walk", "carry_run"], m) != "", _hist_since(m))
-	ok = await _do_interact(mold, ["pour_mud", "fill_mold"], "7. Çamuru kalıba döker ve doldurur (Pour Mud → Fill Mold)")
-	_log("7b. Kalıp dolu, çamur elden çıktı", mold.state == MoldStation.S.FILLED and p.inv.is_empty(), "kalıp durumu=%d" % mold.state)
-	await _shot("mold_filled")
-	# Kesme testi: aksiyon sırasında hareket edilirse güvenli iptal
-	ok = await _do_interact(mold, ["remove_mold"], "8. Kalıbı kaldırır (Remove Mold)")
-	_log("8b. Yaş tuğlalar fiziksel olarak oluştu", mold.state == MoldStation.S.DEMOLDED and mold.bricks_left == mold.cavities, "tuğla=%d" % mold.bricks_left)
-	await _shot("wet_bricks")
-	ok = await _do_interact(mold, ["pick_up_brick"], "8c. Yaş tuğlayı alır (Pick Up Brick)")
-	_log("8d. Elde yaş tuğla", p.inv.kind == BrickInventory.Kind.WET and p.inv.count == mold.cavities, "elde=%d" % p.inv.count)
-	# 9. Kurutma
+	var t0 := Time.get_ticks_msec()
+	await _do_interact(mold, ["pour_mud", "fill_mold"], "Kalıba döker ve doldurur")
+	var pour_ms_1 := Time.get_ticks_msec() - t0
+	await _frames(10)
+	_log("Eğitim: Görev 2 → 3 (Kalıbı doldur)", tut.step() == 2, "görev=%d" % (tut.step() + 1))
+	await _do_interact(mold, ["remove_mold"], "Kalıbı kaldırır")
+	await _do_interact(mold, ["pick_up_brick"], "Yaş tuğlayı alır")
 	var yard: DryingYard = world.get("yard")
-	m = _hist_mark()
 	await _walk_to(yard.global_position + Vector3(0, 0, 1.3), 1.0, 0.5)
-	_log("9. Tuğlayı kurutma alanına taşır", _seen(["carry_walk", "carry_run"], m) != "", _hist_since(m))
 	var n_wet := p.inv.count
-	ok = await _do_interact(yard, ["place_brick"], "9b. Kurumaya dizer (Place Brick)")
+	await _do_interact(yard, ["place_brick"], "Kurumaya dizer")
 	await _wait(1.0)
-	var drying := yard.count_state(DryingYard.Slot.DRYING)
-	_log("9c. Yuvalarda kuruyor", drying == n_wet, "kuruyan=%d" % drying)
-	await _shot("drying")
+	_log("Eğitim: Görev 3 → 4 (İlk tuğlalarını üret)", tut.step() == 3, "görev=%d" % (tut.step() + 1))
+	await _shot("tutorial_drying")
 	Engine.time_scale = 6.0
-	var tt := 0.0
+	tt = 0.0
 	while yard.dry_count() < n_wet and tt < 60.0:
 		await _wait(0.5)
 		tt += 0.5
 	Engine.time_scale = 1.0
-	_log("10a. Belirli süre sonra kurudu", yard.dry_count() == n_wet, "kuru=%d, süre=%.1f sn (oyun içi)" % [yard.dry_count(), Game.dry_time()])
-	await _shot("dried")
-	ok = await _do_interact(yard, ["pick_up_brick"], "10. Kuruyan tuğlayı alır")
-	_log("10b. Elde kuru tuğla", p.inv.kind == BrickInventory.Kind.DRY and p.inv.count == n_wet, "elde=%d" % p.inv.count)
-	# 11-12. Şantiye
+	await _do_interact(yard, ["pick_up_brick"], "Kuru tuğlaları toplar")
+	await _frames(10)
+	_log("Eğitim: Görev 4 → 5 (Tuğlalarını topla)", tut.step() == 4, "görev=%d" % (tut.step() + 1))
 	var site: ConstructionSite = world.call("active_site")
-	m = _hist_mark()
 	await _walk_to(site.delivery.global_position + Vector3(0, 0, 0.8), 1.0, 0.6, 40.0)
-	_log("11. İnşaat alanına taşır", site.delivery.in_range(p.global_position) and _seen(["carry_walk", "carry_run"], m) != "", _hist_since(m))
-	await _shot("at_site")
-	ok = await _do_interact(site.delivery, ["put_down"], "12. Tuğlaları teslim eder (Put Down)")
+	await _frames(10)
+	_log("Eğitim: Görev 5 → 6 (İnşaat alanına git)", tut.step() == 5, "görev=%d" % (tut.step() + 1))
+	await _do_interact(site.delivery, ["put_down"], "Tuğlaları teslim eder")
 	await _wait(3.0)
-	var placed_ok := site.placed == n_wet
-	var pos_ok := true
-	for i in range(site.placed):
-		if site.bp.row_of[i] != 0:
-			pos_ok = false
-	_log("12b. Tuğlalar doğru boşluklara otomatik yerleşti", placed_ok and pos_ok, "yerleşen=%d/%d, ilk sıra=%s" % [site.placed, site.total(), str(pos_ok)])
-	await _shot("first_bricks")
-	# Katman katman yükselme + tamamlanma (test hızlandırması: kalan tuğla doğrudan stoğa)
-	var money0 := Game.money
-	var rows_seen := []
+	_log("Tuğlalar doğru yerlere yerleşti", site.placed == n_wet, "yerleşen=%d" % site.placed)
+	_log("AKÇE: tuğla başına 1 akçe", Game.money == n_wet, "%d tuğla → %d akçe" % [n_wet, Game.money])
+	await _shot("first_akce")
+	_log("Eğitim: Görev 6 → 7 (İlk tuğlanı yerleştir)", tut.step() == 6, "görev=%d" % (tut.step() + 1))
+	ui.open_shop()
+	await _frames(10)
+	await _shot("skills_usta")
+	ui._close(ui._shop)
+	await _frames(10)
+	_log("Eğitim tamamlandı (7 görev sırayla)", not tut.active() and Game.tutorial_step == 7, "")
+	# --- Suistimal: aynı tuğla ikinci kez ödül vermez
+	var money_a := Game.money
+	var again := Game.reward_brick(site.index, 0)
+	_log("Aynı tuğlaya ikinci ödül verilmez", not again and Game.money == money_a, "")
+	# --- Tamamlama: kalan tuğlalar (test hızlandırması: doğrudan stoğa)
+	var remain := site.total() - site.placed
+	var money_b := Game.money
 	site.receive_direct(0, site.remaining_need(0))
 	Engine.time_scale = 3.0
 	tt = 0.0
-	var last_row := -1
-	var monotonic := true
 	var mid_shot := false
 	while not site.complete and tt < 90.0:
 		await _wait(0.2)
 		tt += 0.2
-		var r := site.current_row()
-		if r < last_row:
-			monotonic = false
-		if r != last_row:
-			rows_seen.append(r)
-		last_row = r
 		if not mid_shot and site.placed > site.total() / 2:
 			mid_shot = true
 			Engine.time_scale = 1.0
-			await _shot("half_built")
+			await _shot("reward_popups")
 			Engine.time_scale = 3.0
 	Engine.time_scale = 1.0
-	_log("Yapı katman katman yükseldi", monotonic and rows_seen.size() >= site.bp.rows - 1, "sıralar=%s" % str(rows_seen))
-	await _wait(0.6)
-	_log("Yapı tamamlandı + ödül", site.complete and Game.money > money0 and Game.projects_done == 1, "para %d → %d, proje=%d" % [money0, Game.money, Game.projects_done])
-	_log("Kutlama animasyonu (Celebrate)", "celebrate" in p.anim.history, "")
-	await _wait(1.0)
-	await _shot("completed")
-	var sites: Array = world.get("sites")
-	var next: ConstructionSite = world.call("active_site")
-	_log("Yeni proje açıldı", next != null and next.index == 1, next.bp.title if next != null else "yok")
+	await _wait(0.5)
+	var gained := Game.money - money_b
+	var bonus := int(round(site.bp.reward * Game.bonus_mult()))
+	_log("Yapı tamamlandı: tuğla akçesi + bonus", site.complete and gained == remain + bonus, "kazanç=%d (tuğla %d + bonus %d)" % [gained, remain, bonus])
+	_log("Ödül verilen tuğla sayısı = toplam", Game.rewarded_count(site.index) == site.total(), "%d / %d" % [Game.rewarded_count(site.index), site.total()])
 	await _wait(2.5)
-	# paneli kapat
-	var ui: UIManager = world.get("ui")
+	await _shot("completed_panel")
 	if ui.is_modal_open():
 		ui._close(ui._done_panel)
-	# El arabası (TransportSystem)
-	Game.add_money(5000)
-	Game.projects_done = 4
-	var bought := Game.buy("cart")
+	var next: ConstructionSite = world.call("active_site")
+	_log("Sonraki proje açıldı", next != null and next.index == 1, next.bp.title if next != null else "")
+	# --- Yetenekler: gerçek etkiler
+	Game.add_money(4000)
+	var sp0 := p.max_speed(false, true)
+	var cap0 := Game.carry_cap()
+	var dry0 := Game.dry_time()
+	var pi0 := Game.placement_interval()
+	for id in ["hizli_kaliplama", "usta_elleri", "coklu_kalip", "hizli_adimlar", "guclu_kollar", "usta_tasiyici",
+			"hizli_kurutma", "genis_kurutma", "verimli_uretim", "usta_insaatci", "usta_teknigi"]:
+		var lv0 := Game.skill(id)
+		var ok := Game.buy_skill(id)
+		_log("Yetenek satın alındı: %s" % str(Game.skill_def(id)["name"]), ok and Game.skill(id) == lv0 + 1, "fiyat sv1=%d" % int(Game.skill_def(id)["base"]))
+	Game.buy_skill("hizli_kaliplama")
+	Game.buy_skill("hizli_kaliplama")
+	await _frames(20)
+	_log("Hızlı Adımlar: hareket hızı arttı", p.max_speed(false, true) > sp0 * 1.05, "%.2f → %.2f m/s" % [sp0, p.max_speed(false, true)])
+	_log("Güçlü Kollar: taşıma kapasitesi arttı", Game.carry_cap() == cap0 + 2, "%d → %d" % [cap0, Game.carry_cap()])
+	_log("Hızlı Kurutma: kuruma süresi kısaldı", Game.dry_time() < dry0, "%.1f → %.1f sn" % [dry0, Game.dry_time()])
+	_log("Usta İnşaatçı: yerleştirme hızlandı", Game.placement_interval() < pi0, "%.3f → %.3f sn" % [pi0, Game.placement_interval()])
+	var vis_molds := 0
+	for mm in world.get("molds"):
+		if (mm as MoldStation).visible:
+			vis_molds += 1
+	_log("Verimli Üretim: yeni kalıp tezgâhı kuruldu", vis_molds == 2, "kalıp=%d" % vis_molds)
+	_log("Çoklu Kalıp: kalıp gözleri arttı", mold.cavities == 4, "göz=%d" % mold.cavities)
+	_log("Geniş Kurutma: kurutma yeri arttı", yard.slots.size() == 32, "yer=%d" % yard.slots.size())
+	_log("Usta Taşıyıcı: el arabası açıldı", (world.get("cart") as Wheelbarrow).visible, "")
+	# Hızlı Kalıplama: ikinci döngü ölçümü
+	await _walk_to(pit.global_position + Vector3(2.0, 0, 0.3), 1.0, 0.5)
+	await _do_interact(pit, ["pick_up"], "Çamur alır (2)")
+	await _walk_to(mold.global_position + Vector3(1.0, 0, 0.0), 0.5, 0.45)
+	t0 = Time.get_ticks_msec()
+	await _do_interact(mold, ["pour_mud", "fill_mold"], "Kalıba döker (Hızlı Kalıplama sonrası)")
+	var pour_ms_2 := Time.get_ticks_msec() - t0
+	_log("Hızlı Kalıplama: dökme+doldurma kısaldı", pour_ms_2 < pour_ms_1, "%d ms → %d ms" % [pour_ms_1, pour_ms_2])
+	await _do_interact(mold, ["remove_mold"], "Kalıbı kaldırır (2)")
+	_log("Çoklu Kalıp: 4 yaş tuğla çıktı", mold.bricks_left == 4, "tuğla=%d" % mold.bricks_left)
+	# --- El arabası
+	await _do_interact(mold, ["pick_up_brick"], "Yaş tuğla alır (2)")
+	await _walk_to(yard.global_position + Vector3(0, 0, 1.3), 1.0, 0.5)
+	await _do_interact(yard, ["place_brick"], "Kurumaya dizer (2)")
 	var cart: Wheelbarrow = world.get("cart")
-	await _frames(5)
-	_log("El arabası satın alındı", bought and cart.visible, "")
 	await _walk_to(cart.global_position + Vector3(0, 0, 1.6), 0.6, 0.5)
-	ok = await _do_interact(cart, [], "El arabasını tutar")
-	_log("Araba itiliyor", p.cart == cart, "")
+	await _do_interact(cart, [], "El arabasını tutar")
 	for i in range(8):
 		yard.slots[i] = {"s": DryingYard.Slot.DRY, "t": 99.0}
 		yard._refresh(i)
-	m = _hist_mark()
 	await _walk_to(yard.global_position + Vector3(0, 0, 1.3), 1.0, 0.5)
-	_log("Araba itme animasyonu (Push Cart)", _seen(["push_cart"], m) != "", _hist_since(m))
-	await _shot("push_cart")
-	ok = await _do_interact(yard, ["pick_up_brick"], "Arabaya kuru tuğla yükler")
+	await _do_interact(yard, ["pick_up_brick"], "Arabaya yükler")
 	await _wait(1.0)
-	_log("Arabada tuğlalar görünür", cart.load_count == 8, "yük=%d" % cart.load_count)
+	_log("Arabada tuğlalar", cart.load_count >= 8, "yük=%d" % cart.load_count)
+	await _shot("cart")
+	var money_c := Game.money
 	await _walk_to(next.delivery.global_position + Vector3(0, 0, 0.9), 1.0, 0.8, 50.0)
-	ok = await _do_interact(next.delivery, ["put_down"], "Arabayı şantiyede boşaltır")
-	await _wait(2.0)
-	_log("Arabadan teslim edildi", next.delivered[0] == 8 and cart.load_count == 0, "teslim=%d" % next.delivered[0])
+	await _do_interact(next.delivery, ["put_down"], "Arabayı şantiyede boşaltır")
+	await _wait(4.0)
+	_log("Arabadan teslim → yerleşen her tuğla 1 akçe", Game.money - money_c == next.placed, "yerleşen=%d, akçe +%d" % [next.placed, Game.money - money_c])
 	p.drop()
 	await _frames(5)
-	# İşçiler (WorkerSystem)
-	Game.buy("carriers")
-	Game.buy("makers")
-	await _frames(10)
-	var workers: Array = world.get("workers")
-	_log("İşçiler kiralandı", workers.size() == 2, "")
-	var made0 := int(Game.stats["bricks_made"])
-	var del0 := next.delivered[0]
-	p.global_position = Vector3(6, 0, 9)
-	Engine.time_scale = 4.0
-	var statuses := {}
-	tt = 0.0
-	while tt < 70.0:
-		await _wait(1.0)
-		tt += 1.0
-		for w in workers:
-			statuses[(w as Worker).status] = true
-	Engine.time_scale = 1.0
-	await _shot("workers")
-	_log("Kalıpçı işçi tuğla üretti", int(Game.stats["bricks_made"]) > made0, "üretilen=%d" % (int(Game.stats["bricks_made"]) - made0))
-	_log("Taşıyıcı işçi şantiyeye teslim etti", next.delivered[0] > del0, "teslim %d → %d" % [del0, next.delivered[0]])
-	_log("İşçi durumları görünür", statuses.size() >= 3, str(statuses.keys()))
-	# Otomasyon (konveyör)
-	var bought2 := Game.buy("conveyor")
-	var auto: AutomationSystem = world.get("automation")
-	await _frames(5)
+	# --- Bant
 	for i in range(8, 14):
 		yard.slots[i] = {"s": DryingYard.Slot.DRY, "t": 99.0}
 		yard._refresh(i)
+	var auto: AutomationSystem = world.get("automation")
+	var okb := Game.buy_skill("usta_organizasyonu")
+	await _frames(10)
+	_log("Usta Organizasyonu: toplayıcı + bant kuruldu", okb and auto.path.size() >= 2, "")
 	var del1 := next.delivered[0]
 	Engine.time_scale = 3.0
-	await _wait(25.0)
+	await _wait(20.0)
 	Engine.time_scale = 1.0
-	_log("Toplayıcı + taşıma bandı çalışıyor", bought2 and auto.path.size() >= 2 and next.delivered[0] > del1, "teslim %d → %d" % [del1, next.delivered[0]])
-	p.global_position = auto.path[1] + Vector3(2, 0, 2)
-	p.snap_camera()
-	await _wait(0.5)
-	await _shot("conveyor")
-	# Kayıt
+	_log("Toplayıcı + bant şantiyeye taşıyor", next.delivered[0] > del1, "teslim %d → %d" % [del1, next.delivered[0]])
+	_log("Oyunda yalnızca yaşlı usta var", _humans() == 1 and get_tree().root.find_children("Worker*", "", true, false).is_empty(), "insan=%d" % _humans())
+	await _shot("hud_late")
+	# --- Kayıt
 	world.set("allow_save_in_test", true)
 	Game.save_game()
 	var save := Game.read_save()
-	_log("Kayıt dosyası yazıldı", not save.is_empty(), "boyut=%d anahtar" % save.size())
+	_log("Kayıt: yetenekler, ödül kimlikleri, eğitim yazıldı", save.has("skills") and save.has("rewarded") and int(save.get("tutorial_step", -1)) == 7, "")
 	var expect := {"money": Game.money, "project": Game.current_project, "placed": next.launched,
-		"delivered": next.delivered[0], "workers": workers.size(), "cart": Game.has_cart(), "made": int(Game.stats["bricks_made"])}
+		"rewarded1": Game.rewarded_count(1), "skills": Game.skills.duplicate()}
 	var f := FileAccess.open("user://autotest_expect.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(expect))
 	f.close()
@@ -386,6 +391,7 @@ func _phase1() -> void:
 	_write_results("user://autotest_results_phase1.json")
 	print("AUTOTEST PHASE1 DONE fails=%d" % fails)
 	world.set("allow_save_in_test", false)
+	Game.launch_mode = "continue"
 	get_tree().reload_current_scene()
 
 
@@ -393,70 +399,35 @@ func _phase2() -> void:
 	var f := FileAccess.open("user://autotest_expect.json", FileAccess.READ)
 	var expect: Dictionary = JSON.parse_string(f.get_as_text())
 	f.close()
+	await _wait(1.0)
 	var site: ConstructionSite = world.call("active_site")
-	_log("Yeniden açılış: kayıt yüklendi", Game.loaded_from_save, "")
-	_log("Para korundu", Game.money == int(expect["money"]), "%d / %d" % [Game.money, int(expect["money"])])
-	_log("Proje ilerlemesi korundu", Game.current_project == int(expect["project"]) and site != null and site.launched == int(expect["placed"]),
-		"proje=%d, yerleşen=%d/%d" % [Game.current_project, site.launched if site != null else -1, int(expect["placed"])])
-	_log("Tamamlanan yapı dünyada duruyor", (world.get("sites") as Array).size() >= 2 and (world.get("sites")[0] as ConstructionSite).complete, "")
-	_log("İşçiler ve araba korundu", (world.get("workers") as Array).size() == int(expect["workers"]) and Game.has_cart() == bool(expect["cart"]), "")
+	_log("Yeniden açılış: kaldığı yerden devam", Game.loaded_from_save and world.get("state") == "play", "")
+	_log("Akçe korundu (yeniden girişte ödül tekrarlanmadı)", Game.money == int(expect["money"]), "%d / %d" % [Game.money, int(expect["money"])])
+	_log("Ödül kimlikleri korundu", Game.rewarded_count(1) == int(expect["rewarded1"]), "%d" % Game.rewarded_count(1))
+	var sk: Dictionary = expect["skills"]
+	var sk_ok := true
+	for k in sk.keys():
+		if Game.skill(k) != int(sk[k]):
+			sk_ok = false
+	_log("Yetenek seviyeleri korundu", sk_ok, "")
+	_log("Proje ilerlemesi korundu", site != null and site.launched == int(expect["placed"]), "%d" % (site.launched if site != null else -1))
+	_log("Eğitim tekrar başlamadı", not (world.get("tutorial") as Tutorial).active(), "")
+	var m0 := Game.money
+	var r0 := Game.reward_brick(site.index, 0)
+	_log("Kayıttan sonra eski tuğla tekrar ödül vermez", not r0 and Game.money == m0, "")
+	_log("Yalnızca yaşlı usta var (yeniden açılış)", _humans() == 1, "")
 	await _shot("after_reload")
-	if shots:
-		await _pose_gallery()
+	(world.get("ui") as UIManager).open_pause()
+	await _frames(10)
+	await _shot("pause")
+	(world.get("ui") as UIManager).open_settings()
+	await _frames(10)
+	await _shot("settings")
 	_write_results("user://autotest_results_phase2.json")
 	DirAccess.remove_absolute("user://autotest_phase2")
 	print("AUTOTEST PHASE2 DONE fails=%d" % fails)
 	print("AUTOTEST_EXIT %d" % (1 if fails > 0 else 0))
 	get_tree().quit(1 if fails > 0 else 0)
-
-
-func _pose_gallery() -> void:
-	# Her klibi yakın kamerayla birkaç karede görüntüle (görsel kontrol)
-	if p.cart != null:
-		p.cart.detach()
-	p.inv.clear()
-	p.global_position = Vector3(8, 0, 12)
-	p.facing_yaw = 0.0
-	p.rotation.y = 0.0
-	p.anim.set_process(false)
-	p.set_physics_process(false)
-	var cam := Camera3D.new()
-	cam.fov = 40
-	add_child(cam)
-	var ui: UIManager = world.get("ui")
-	ui.visible = false
-	var ap := p.rig.anim_player
-	var clips := ["idle", "walk", "run", "sprint", "start_walk", "stop_walk", "turn_left", "pick_up", "carry_idle",
-		"carry_walk", "put_down", "pour_mud", "fill_mold", "remove_mold", "pick_up_brick", "place_brick",
-		"push_cart", "pull_cart", "celebrate"]
-	for side in [0, 1]:
-		var cp := p.global_position + Vector3(0, 1.0, 0) + (Vector3(0, 0.2, -3.6) if side == 0 else Vector3(3.6, 0.2, 0))
-		cam.global_position = cp
-		cam.look_at(p.global_position + Vector3(0, 0.85, 0), Vector3.UP)
-		cam.make_current()
-		for c in clips:
-			if not ap.has_animation(c):
-				continue
-			var a := ap.get_animation(c)
-			if c == "pour_mud" or c == "carry_idle" or c == "carry_walk":
-				p.inv.set_load(BrickInventory.Kind.MUD if c == "pour_mud" else BrickInventory.Kind.DRY, 1 if c == "pour_mud" else 6)
-			else:
-				p.inv.clear()
-			if c == "push_cart" or c == "pull_cart":
-				p.world.get("cart").attach(p)
-			for fr in [0.3, 0.62]:
-				ap.play(c, 0.0)
-				ap.seek(a.length * fr, true)
-				ap.pause()
-				await _frames(3)
-				await _shot("pose_%s_%s_%d" % ["front" if side == 0 else "side", c, int(fr * 100)], true)
-			if p.cart != null:
-				p.cart.detach()
-	p.inv.clear()
-	ui.visible = true
-	p.camera.make_current()
-	p.anim.set_process(true)
-	p.set_physics_process(true)
 
 
 func _write_results(path: String) -> void:

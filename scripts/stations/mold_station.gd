@@ -131,9 +131,10 @@ func do_action(a: Actor, id: String) -> void:
 				Sfx.play("pour", global_position, -2.0)
 				var tw := create_tween()
 				_pour_tw = tw
-				tw.tween_property(a.inv, "tray_tilt", 1.0, 0.25)
-				tw.parallel().tween_property(a.inv, "mud_amount", 0.0, 0.6)
-				tw.parallel().tween_method(_set_fill, 0.0, 0.8, 0.6)
+				var k := 1.0 / Game.mold_fill_speed()
+				tw.tween_property(a.inv, "tray_tilt", 1.0, 0.25 * k)
+				tw.parallel().tween_property(a.inv, "mud_amount", 0.0, 0.6 * k)
+				tw.parallel().tween_method(_set_fill, 0.0, 0.8, 0.6 * k)
 			var commit := func():
 				# çamur kalıba aktarıldı
 				a.inv.clear()

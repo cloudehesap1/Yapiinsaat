@@ -15,7 +15,6 @@ var molds: Array = []
 var yard: DryingYard
 var cart: Wheelbarrow
 var sites: Array = []
-var workers: Array = []
 var automation: AutomationSystem
 var marker: Node3D
 var allow_save_in_test := false
@@ -24,6 +23,19 @@ var _objective := ""
 var _autosave := 0.0
 var _obstacles: Array = []
 var _confetti: CPUParticles3D
+var _ring: MeshInstance3D
+var _rewards: Array[Label3D] = []
+var _reward_i := 0
+var _reward_cool := 0.0
+var _idle_t := 0.0
+var state := "menu"          # menu / cinematic / play
+var playing := false
+var tutorial: Tutorial
+var menu: MainMenu
+var cinematic: Cinematic
+var menu_cam: Camera3D
+var _menu_t := 0.0
+var sun: DirectionalLight3D
 
 
 func _ready() -> void:
@@ -34,6 +46,7 @@ func _ready() -> void:
 	var save := {}
 	if not Game.autotest or FileAccess.file_exists("user://autotest_phase2"):
 		save = Game.read_save()
+	sun = builder.root.get_node("Sun") as DirectionalLight3D
 	var wdata := Game.apply_save(save)
 	_build_sites()
 	player = PlayerController.new()
@@ -56,11 +69,22 @@ func _ready() -> void:
 	_apply_upgrades()
 	Game.upgrades_changed.connect(_apply_upgrades)
 	Game.project_completed.connect(_on_project_completed)
+	Game.brick_rewarded.connect(_on_brick_rewarded)
 	_update_zones()
-	if Game.loaded_from_save:
-		Game.toast.emit("Kayıt yüklendi — kaldığın yerden devam")
+	apply_settings()
+	tutorial = Tutorial.new()
+	tutorial.world = self
+	add_child(tutorial)
+	_build_reward_labels()
+	# Başlangıç durumu: ana menü / yeni oyun sinematiği / doğrudan devam
+	var mode := Game.launch_mode
+	Game.launch_mode = ""
+	if mode == "new":
+		start_cinematic()
+	elif mode == "continue":
+		start_play()
 	else:
-		Game.toast.emit("Hoş geldin usta! Çamur haznesinden çamur alarak başla.")
+		open_menu()
 	if Game.autotest:
 		var t: Node = load("res://scripts/test/autotest.gd").new()
 		t.set("world", self)
@@ -215,32 +239,8 @@ func _apply_upgrades() -> void:
 	var site := active_site()
 	var need_stone := site != null and site.bp.count_mat(1) > 0
 	stone_pile.set_active(need_stone or Game.level() >= 7)
-	_sync_workers()
 	automation.refresh(Game.conveyor_level(), site)
 	_update_zones()
-
-
-func _sync_workers() -> void:
-	var want := {Worker.Role.CARRIER: int(Game.upgrades["carriers"]), Worker.Role.MAKER: int(Game.upgrades["makers"])}
-	for role in want.keys():
-		var have := 0
-		for w in workers:
-			if (w as Worker).role == role:
-				have += 1
-		while have < int(want[role]):
-			spawn_worker(role, Vector3(-1.0 + have * 0.8, 0, 7.0 + (1.2 if role == Worker.Role.MAKER else 0.0)))
-			have += 1
-
-
-func spawn_worker(role: int, at: Vector3) -> Worker:
-	var w := Worker.new()
-	w.role = role
-	w.world = self
-	w.name = "Worker%d" % workers.size()
-	add_child(w)
-	w.global_position = at
-	workers.append(w)
-	return w
 
 
 # ------------------------------------------------------------------ proje akışı
@@ -259,10 +259,6 @@ func _on_project_completed(index: int, reward: int, xp_gain: int) -> void:
 	if not player.is_busy() and player.cart == null:
 		player.face_point(site.global_position if site != null else player.global_position)
 		player.start_action("celebrate", 1.0, noop)
-	for w in workers:
-		var wk := w as Worker
-		if not wk.is_busy() and wk.cart == null:
-			wk.start_action("celebrate", 1.0, noop)
 	var next_title := ""
 	if Game.current_project < ConstructionBlueprint.PROJECT_COUNT:
 		var ns := _add_site(Game.current_project, false)
@@ -273,7 +269,8 @@ func _on_project_completed(index: int, reward: int, xp_gain: int) -> void:
 		tw.tween_property(ns, "scale", Vector3.ONE, 0.8).set_trans(Tween.TRANS_BACK)
 	_apply_upgrades()
 	var title := site.bp.title if site != null else ""
-	var show_panel := func(): ui.show_completed(title, reward, xp_gain, next_title)
+	var bricks := site.total() if site != null else 0
+	var show_panel := func(): ui.show_completed(title, reward, xp_gain, next_title, bricks)
 	get_tree().create_timer(2.2).timeout.connect(show_panel)
 	Game.save_game()
 
@@ -355,18 +352,192 @@ func _first_mold(st: int) -> Vector3:
 
 
 func _process(delta: float) -> void:
+	if state == "menu":
+		_menu_t += delta
+		var c := player.global_position + Vector3(0, 1.1, 0)
+		var a := 0.9 + _menu_t * 0.05
+		menu_cam.global_position = c + Vector3(sin(a) * 5.2, 1.5 + sin(_menu_t * 0.2) * 0.2, cos(a) * 5.2)
+		menu_cam.look_at(c + Vector3(-1.2, 0.2, 0), Vector3.UP)
+		marker.visible = false
+		_ring.visible = false
+		return
+	if not playing:
+		marker.visible = false
+		_ring.visible = false
+		return
+	_reward_cool -= delta
 	_compute_objective()
-	if objective_target != Vector3.INF:
-		var d := Vector2(player.global_position.x - objective_target.x, player.global_position.z - objective_target.z).length()
+	var tgt := objective_target
+	var tut_active := tutorial.active()
+	if tut_active:
+		tgt = tutorial.target()
+	# Eğitim bittikten sonra işaret yalnızca oyuncu bir süre işlem yapmazsa çıkar
+	if player.velocity.length() > 0.3 or player.is_busy():
+		_idle_t = 0.0
+	else:
+		_idle_t += delta
+	var show := tgt != Vector3.INF and (tut_active or _idle_t > 14.0)
+	if show:
+		var d := Vector2(player.global_position.x - tgt.x, player.global_position.z - tgt.z).length()
 		marker.visible = d > 2.6
-		marker.global_position = objective_target + Vector3(0, 2.7 + sin(Time.get_ticks_msec() * 0.004) * 0.18, 0)
+		marker.global_position = tgt + Vector3(0, 2.7 + sin(Time.get_ticks_msec() * 0.004) * 0.18, 0)
 		marker.rotation.y += delta * 2.0
+		_ring.visible = tut_active
+		_ring.global_position = Vector3(tgt.x, 0.03, tgt.z)
+		var pulse := 1.0 + 0.12 * sin(Time.get_ticks_msec() * 0.006)
+		_ring.scale = Vector3(pulse, 1.0, pulse)
 	else:
 		marker.visible = false
+		_ring.visible = false
 	_autosave += delta
 	if _autosave > 15.0:
 		_autosave = 0.0
 		Game.save_game()
+
+
+# ------------------------------------------------------------------ durumlar
+func open_menu() -> void:
+	state = "menu"
+	playing = false
+	player.input_enabled = false
+	player.global_position = Vector3(-1.4, 0, 3.6) if not Game.loaded_from_save else player.global_position
+	if menu_cam == null:
+		menu_cam = Camera3D.new()
+		menu_cam.fov = 50.0
+		add_child(menu_cam)
+	menu_cam.make_current()
+	ui.set_hud_visible(false)
+	if menu == null:
+		menu = MainMenu.new()
+		menu.world = self
+		add_child(menu)
+	menu.show_menu()
+
+
+func start_new_game() -> void:
+	if Game.has_save() or Game.loaded_from_save or Game.current_project > 0:
+		Game.reset_save()
+		Game.reset_state()
+		Game.launch_mode = "new"
+		get_tree().reload_current_scene()
+		return
+	Game.reset_state()
+	start_cinematic()
+
+
+func continue_game() -> void:
+	start_play()
+
+
+func start_cinematic() -> void:
+	state = "cinematic"
+	playing = false
+	if menu != null:
+		menu.hide_menu()
+	player.input_enabled = false
+	player.global_position = PLAYER_SPAWN
+	player.facing_yaw = 0.6
+	player.rotation.y = player.facing_yaw
+	player.cam_yaw = 0.6
+	player.snap_camera()
+	ui.set_hud_visible(false)
+	cinematic = Cinematic.new()
+	cinematic.world = self
+	add_child(cinematic)
+	cinematic.finished.connect(_on_cinematic_done)
+	cinematic.play()
+
+
+func _on_cinematic_done() -> void:
+	Game.settings["cinematic_seen"] = true
+	Game.save_settings()
+	if cinematic != null:
+		cinematic.queue_free()
+		cinematic = null
+	start_play()
+
+
+func start_play() -> void:
+	state = "play"
+	playing = true
+	if menu != null:
+		menu.hide_menu()
+	player.input_enabled = true
+	player.camera.make_current()
+	player.snap_camera()
+	ui.set_hud_visible(true)
+	tutorial.begin()
+	if not tutorial.active():
+		Game.toast.emit("Kaldığın yerden devam — %s" % (active_site().bp.title if active_site() != null else "serbest çalışma"))
+	Game.save_game()
+
+
+func return_to_menu() -> void:
+	Game.save_game()
+	Game.launch_mode = ""
+	get_tree().reload_current_scene()
+
+
+func apply_settings() -> void:
+	if sun != null:
+		sun.shadow_enabled = bool(Game.settings.get("shadows", true))
+
+
+# ------------------------------------------------------------------ akçe efektleri
+func _build_reward_labels() -> void:
+	for i in range(10):
+		var l := Label3D.new()
+		l.text = "+1"
+		l.font_size = 56
+		l.pixel_size = 0.005
+		l.modulate = Color(1.0, 0.84, 0.38)
+		l.outline_size = 10
+		l.outline_modulate = Color(0.2, 0.12, 0.04, 0.9)
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.visible = false
+		var f: Font = load("res://assets/fonts/FiraSans-Bold.ttf")
+		if f != null:
+			l.font = f
+		add_child(l)
+		_rewards.append(l)
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.9
+	tm.outer_radius = 1.05
+	tm.rings = 32
+	tm.ring_segments = 4
+	_ring = MeshInstance3D.new()
+	_ring.mesh = tm
+	var rm := StandardMaterial3D.new()
+	rm.albedo_color = Color(1.0, 0.8, 0.35, 0.7)
+	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ring.material_override = rm
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ring.visible = false
+	add_child(_ring)
+
+
+func _on_brick_rewarded(pos: Vector3) -> void:
+	if not playing or pos == Vector3.ZERO:
+		return
+	ui.pulse_money()
+	if _reward_cool > 0.0:
+		return
+	_reward_cool = 0.07
+	var l := _rewards[_reward_i % _rewards.size()]
+	_reward_i += 1
+	l.visible = true
+	l.global_position = pos + Vector3(0, 0.25, 0)
+	l.modulate.a = 1.0
+	l.scale = Vector3.ONE * 0.6
+	var tw := l.create_tween()
+	tw.tween_property(l, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_BACK)
+	tw.parallel().tween_property(l, "global_position", pos + Vector3(0, 1.1, 0), 0.9).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(l, "modulate:a", 0.0, 0.9).set_delay(0.35)
+	var hide := func(): l.visible = false
+	tw.tween_callback(hide)
+	Sfx.play("tick", pos, -10.0, 0.15)
 
 
 # ------------------------------------------------------------------ kayıt
@@ -378,9 +549,6 @@ func serialize() -> Dictionary:
 	for n in get_tree().get_nodes_in_group("interactables"):
 		if n is BrickPile:
 			piles.append((n as BrickPile).serialize())
-	var ws := []
-	for w in workers:
-		ws.append((w as Worker).serialize())
 	var site := active_site()
 	return {
 		"player": {"x": player.global_position.x, "z": player.global_position.z, "ry": player.facing_yaw,
@@ -391,7 +559,6 @@ func serialize() -> Dictionary:
 		"cart": cart.serialize(),
 		"site": site.serialize() if site != null else {},
 		"piles": piles,
-		"workers": ws,
 	}
 
 
@@ -425,15 +592,10 @@ func _deserialize(d: Dictionary) -> void:
 		if bool(pd.get("cart", false)) and Game.has_cart():
 			cart.attach(player)
 		player.snap_camera()
-	for wd in d.get("workers", []):
-		var w := spawn_worker(int(wd.get("role", 0)), Vector3(float(wd.get("x", 0.0)), 0, float(wd.get("z", 7.0))))
-		var wk := int(wd.get("k", 0))
-		var wn := int(wd.get("n", 0))
-		if wk != BrickInventory.Kind.NONE and wn > 0:
-			w.inv.set_load(wk, wn)
 
 
 func reset_game() -> void:
 	Game.reset_save()
 	Game.reset_state()
+	Game.launch_mode = ""
 	get_tree().reload_current_scene()

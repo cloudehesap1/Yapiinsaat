@@ -108,13 +108,13 @@ func _rebuild() -> void:
 	_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# kovadan dökülen su / toprak akışı
 	_stream = MeshInstance3D.new()
-	var sm := CylinderMesh.new()
-	sm.top_radius = 0.028
-	sm.bottom_radius = 0.05
-	sm.height = 1.0
-	sm.radial_segments = 10
-	sm.rings = 3
-	_stream.mesh = sm
+	var stm := CylinderMesh.new()
+	stm.top_radius = 0.028
+	stm.bottom_radius = 0.05
+	stm.height = 1.0
+	stm.radial_segments = 10
+	stm.rings = 3
+	_stream.mesh = stm
 	_stream.top_level = true
 	_stream.visible = false
 	_stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -174,9 +174,10 @@ func _update_stream(delta: float) -> void:
 		return
 	_rip_t += delta
 	var a := _pour_actor
-	var on := a != null and is_instance_valid(a) and a.anim.action == "pour_mud" and a.inv.tray_tilt > 0.45 \
-		and (a.inv.kind == BrickInventory.Kind.WATER or a.inv.kind == BrickInventory.Kind.SOIL) and a.inv._tray != null
-	if not on:
+	var pouring := a != null and is_instance_valid(a) and a.anim.action == "pour_mud" and a.inv.tray_tilt > 0.45
+	if pouring:
+		pouring = (a.inv.kind == BrickInventory.Kind.WATER or a.inv.kind == BrickInventory.Kind.SOIL) and a.inv._tray != null
+	if not pouring:
 		if _stream.visible:
 			_stream.visible = false
 		if a != null and (not is_instance_valid(a) or a.anim.action != "pour_mud"):

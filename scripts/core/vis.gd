@@ -703,11 +703,11 @@ void fragment() {
 		d2 = vec2(-t * 0.017, t * 0.026);
 	}
 	float e = 0.008;
-	vec2 a1 = uv * 0.55 + d1;
-	vec2 a2 = uv * 1.2 + d2;
+	vec2 a1 = uv * 0.35 + d1;
+	vec2 a2 = uv * 0.7 + d2;
 	float hx = (hh(a1 + vec2(e, 0.0)) - hh(a1 - vec2(e, 0.0))) + 0.6 * (hh(a2 + vec2(e, 0.0)) - hh(a2 - vec2(e, 0.0)));
 	float hz = (hh(a1 + vec2(0.0, e)) - hh(a1 - vec2(0.0, e))) + 0.6 * (hh(a2 + vec2(0.0, e)) - hh(a2 - vec2(0.0, e)));
-	vec2 n2 = vec2(hx, hz) * (flow > 0.0 ? 4.0 : 2.2);
+	vec2 n2 = vec2(hx, hz) * (flow > 0.0 ? 4.0 : 0.9);
 	// dökülen suyun yaydığı halkalar
 	float rd = length(lp.xz - rip_c);
 	float front = rip_t * 0.55;
@@ -716,7 +716,7 @@ void fragment() {
 	NORMAL_MAP = vec3(clamp(n2 * 0.5 + 0.5, 0.0, 1.0), 1.0);
 	NORMAL_MAP_DEPTH = 1.0;
 	float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	vec3 col = mix(shallow_c, deep_c, 0.35 + 0.3 * hh(uv * 0.2 + d1 * 0.3));
+	vec3 col = mix(shallow_c, deep_c, 0.45 + 0.15 * hh(uv * 0.15 + d1 * 0.3));
 	col = mix(col, sky_c, fr * 0.45);
 	float fm = 0.0;
 	if (flow > 0.0) {

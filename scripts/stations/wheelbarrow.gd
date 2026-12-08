@@ -45,7 +45,7 @@ func _build_model() -> void:
 	var dark := Vis.wood_material(false)
 	var metal := Vis.mat(Color(0.25, 0.24, 0.23), 0.5, 0.6)
 	if _tier <= 5:
-		var g := [0.0, 0.0, 0.0, 0.12, 0.16, 0.24][_tier]
+		var g: float = [0.0, 0.0, 0.0, 0.12, 0.16, 0.24][_tier]
 		_bed_w = 0.72 + g
 		_bed_l = 0.92 + g * 1.2
 		_bed_y = 0.5

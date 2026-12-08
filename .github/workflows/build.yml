@@ -46,7 +46,22 @@ jobs:
           ls .godot/ ; ls .godot/imported | head -30 || true
           grep -c class_name .godot/global_script_class_cache.cfg || true
 
+      - name: Derleme ön kontrolü (betik hataları hızlı yakalanır)
+        run: |
+          set +e
+          timeout 120 ./godot --headless --path . --quit-after 90 > precheck.log 2>&1
+          grep -E "SCRIPT ERROR|Parse Error|Compile Error" -A2 precheck.log | head -60
+          if grep -q "Parse Error\|Compile Error" precheck.log; then
+            echo "Derleme hatası var — test atlanıyor"
+            echo "AUTOTEST FAIL | Derleme hatası | precheck | anim=" > test.log
+            grep -E "Parse Error|Compile Error|at: GDScript" precheck.log >> test.log
+            echo "AUTOTEST_EXIT 1" >> test.log
+            echo "SKIP_TEST=1" >> $GITHUB_ENV
+          fi
+          true
+
       - name: Otomatik kabul testi (xvfb, gerçek çizim)
+        if: env.SKIP_TEST != '1'
         run: |
           set +e
           export LIBGL_ALWAYS_SOFTWARE=1
@@ -69,7 +84,7 @@ jobs:
           mkdir -p /tmp/res/shots
           cp -r $UD/shots/* /tmp/res/shots/ 2>/dev/null
           cp $UD/autotest_results_*.json /tmp/res/ 2>/dev/null
-          head -c 3000000 test.log > /tmp/res/test.log 2>/dev/null; head -c 3000000 test_headless.log > /tmp/res/test_headless.log 2>/dev/null; cp import.log /tmp/res/ 2>/dev/null
+          head -c 3000000 test.log > /tmp/res/test.log 2>/dev/null; head -c 3000000 test_headless.log > /tmp/res/test_headless.log 2>/dev/null; cp import.log /tmp/res/ 2>/dev/null; cp precheck.log /tmp/res/ 2>/dev/null
           echo "${{ github.sha }}" > /tmp/res/commit.txt
           cd /tmp/res
           git init -q

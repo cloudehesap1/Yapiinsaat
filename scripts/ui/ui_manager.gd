@@ -1304,7 +1304,7 @@ func _update_imark() -> void:
 		_imark.visible = false
 		return
 	var p := tg.global_position + Vector3(0, 1.15, 0)
-	if tg is DryingYard or tg is ConstructionSite:
+	if tg is DryingYard or tg is DeliveryZone:
 		p = tg.global_position + Vector3(0, 0.9, 0)
 	if cam.is_position_behind(p):
 		_imark.visible = false

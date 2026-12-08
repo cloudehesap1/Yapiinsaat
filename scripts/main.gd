@@ -530,15 +530,15 @@ func _build_guide_arrow() -> void:
 	_guide.name = "GuideArrow"
 	add_child(_guide)
 	var shadow_mat := StandardMaterial3D.new()
-	shadow_mat.albedo_color = Color(0.12, 0.07, 0.03, 0.28)
+	shadow_mat.albedo_color = Color(0.16, 0.08, 0.02, 0.5)
 	shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	shadow_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var fg := _chevron_mesh(1.0)
-	var bg := _chevron_mesh(1.22)
+	var fg := _chevron_mesh(1.3)
+	var bg := _chevron_mesh(1.55)
 	for i in range(3):
 		var n := Node3D.new()
-		n.position = Vector3(0, 0, -0.34 * i)
+		n.position = Vector3(0, 0, -0.4 * i)
 		_guide.add_child(n)
 		var sh := MeshInstance3D.new()
 		sh.mesh = bg
@@ -549,7 +549,7 @@ func _build_guide_arrow() -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = fg
 		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(1.0, 0.92, 0.7, 0.9)
+		m.albedo_color = Color(0.98, 0.7, 0.22, 0.95)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -574,7 +574,7 @@ func _update_guide(delta: float) -> void:
 		return
 	var dir := d.normalized()
 	_guide.visible = true
-	_guide.global_position = player.global_position + dir * 0.95
+	_guide.global_position = player.global_position + dir * 1.25
 	var want := atan2(-dir.x, -dir.z)
 	_guide.rotation.y = lerp_angle(_guide.rotation.y, want, 1.0 - exp(-14.0 * delta))
 	# ileri doğru akan parıltı
@@ -582,7 +582,7 @@ func _update_guide(delta: float) -> void:
 	for i in range(_chev_mats.size()):
 		var ph := fposmod(t * 1.6 - i * 0.28, 1.0)
 		var glow := pow(maxf(0.0, sin(ph * PI)), 2.0)
-		_chev_mats[i].albedo_color = Color(1.0, 0.92 - 0.1 * glow, 0.7 - 0.25 * glow, 0.3 + 0.65 * glow)
+		_chev_mats[i].albedo_color = Color(0.98, 0.66 + 0.2 * glow, 0.2 + 0.3 * glow, 0.6 + 0.4 * glow)
 		_chevs[i].scale = Vector3.ONE * (0.92 + 0.12 * glow)
 
 

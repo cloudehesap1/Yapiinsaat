@@ -679,7 +679,7 @@ func _visible_station_tags(ui: UIManager) -> int:
 func _hero_menu_shots() -> void:
 	if not shots:
 		return
-	var menu: Control = world.get("menu")
+	var menu = world.get("menu")
 	menu.visible = false
 	var sun := get_tree().root.find_child("Sun", true, false) as DirectionalLight3D
 	var s_rot := sun.rotation_degrees

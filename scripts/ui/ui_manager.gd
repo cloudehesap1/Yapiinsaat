@@ -546,7 +546,7 @@ func is_modal_open() -> bool:
 
 # --- yetenek mağazası
 func _build_shop() -> void:
-	var r := _modal("Yetenekler", 1060, 660)
+	var r := _modal("Yetenekler", 1060, 680)
 	_shop = r[0]
 	var hb: HBoxContainer = r[2]
 	var mh := HBoxContainer.new()
@@ -601,37 +601,36 @@ func _refresh_shop() -> void:
 		var cost := Game.skill_cost(id)
 		var card := PanelContainer.new()
 		card.add_theme_stylebox_override("panel", UITheme.box(Color(0.18, 0.13, 0.095, 0.95), UITheme.LINE_SOFT, 12, 1, 18))
-		card.custom_minimum_size = Vector2(322, 420)
+		card.custom_minimum_size = Vector2(322, 450)
 		_shop_grid.add_child(card)
 		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", 8)
+		v.add_theme_constant_override("separation", 6)
 		card.add_child(v)
-		# başlık: yetenek görseli + ad + seviye
-		var head := HBoxContainer.new()
-		head.add_theme_constant_override("separation", 10)
-		v.add_child(head)
+		# üstte büyük yetenek görseli, altında ad ve seviye
 		var icon := TextureRect.new()
 		icon.texture = load("res://assets/ui/skills/%s.png" % id)
-		icon.custom_minimum_size = Vector2(116, 116)
+		icon.custom_minimum_size = Vector2(0, 132)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if cost >= 0 and Game.money < cost:
-			icon.modulate = Color(0.82, 0.8, 0.78)
-		head.add_child(icon)
-		var hv := VBoxContainer.new()
-		hv.add_theme_constant_override("separation", 6)
-		hv.alignment = BoxContainer.ALIGNMENT_CENTER
-		hv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		head.add_child(hv)
-		var nl := UITheme.label(hv, nm, 25, UITheme.TEXT, "title")
-		nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		nl.custom_minimum_size = Vector2(150, 0)
-		UITheme.pips(hv, lv, mx)
-		UITheme.label(hv, ("Seviye %d / %d" % [lv, mx]) if cost >= 0 else "En üst seviye", 15, UITheme.TEXT_DIM if cost >= 0 else UITheme.GOLD, "semi")
-		var d := UITheme.label(v, str(sd["desc"]), 17, UITheme.TEXT_DIM)
+			icon.modulate = Color(0.8, 0.78, 0.76)
+		v.add_child(icon)
+		var nl := UITheme.label(v, nm, 26, UITheme.TEXT, "title")
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var pc := CenterContainer.new()
+		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(pc)
+		var ph := HBoxContainer.new()
+		ph.add_theme_constant_override("separation", 10)
+		ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pc.add_child(ph)
+		UITheme.pips(ph, lv, mx)
+		UITheme.label(ph, ("%d / %d" % [lv, mx]) if cost >= 0 else "En üst seviye", 15, UITheme.TEXT_DIM if cost >= 0 else UITheme.GOLD, "semi")
+		var d := UITheme.label(v, str(sd["desc"]), 16, UITheme.TEXT_DIM)
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		d.custom_minimum_size = Vector2(270, 60)
+		d.custom_minimum_size = Vector2(270, 44)
+		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var sp := Control.new()
 		sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		v.add_child(sp)

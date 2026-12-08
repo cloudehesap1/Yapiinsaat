@@ -12,21 +12,22 @@ var shots := true
 var shot_i := 0
 var phase := 1
 const SHOT_DIR := "user://shots"
+var _t0 := 0
+var _wd_fired := false
+
+
+func _process(_d: float) -> void:
+	# bekçi (gerçek zaman): test takılırsa sonuçları yazıp çık
+	if not _wd_fired and Time.get_ticks_msec() - _t0 > 480000:
+		_wd_fired = true
+		_on_watchdog()
 
 
 func _ready() -> void:
 	shots = DisplayServer.get_name() != "headless"
 	phase = 2 if FileAccess.file_exists("user://autotest_phase2") else 1
 	DirAccess.make_dir_recursive_absolute(SHOT_DIR)
-	# bekçi: test takılırsa sonuçları yazıp çık
-	var wd := Timer.new()
-	wd.wait_time = 360.0
-	wd.one_shot = true
-	wd.ignore_time_scale = true
-	wd.process_mode = Node.PROCESS_MODE_ALWAYS
-	add_child(wd)
-	wd.timeout.connect(_on_watchdog)
-	wd.start()
+	_t0 = Time.get_ticks_msec()
 	_run.call_deferred()
 
 

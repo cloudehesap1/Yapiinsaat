@@ -19,7 +19,7 @@ anıt, basamaklı piramit, şehir kapısı.
 - 12 yetenek, 4 kategori (Ustalık, Taşıma, Üretim, İnşaat); her seviye oyunda gerçek bir değeri değiştirir.
 
 ## Akış
-Ana menü (gerçek oyun dünyası arka planda) → ~30 sn açılış sinematiği → 7 görevli eğitim → serbest oyun.
+Ana menü (gerçek oyun dünyası arka planda) → doğrudan oyun → 7 görevli eğitim (yerde yön oku + ustanın baloncuğu) → serbest oyun.
 Oyunda yalnızca yaşlı usta karakteri vardır; taşıma otomasyonu toplayıcı + bant ile yapılır.
 
 ## Karakter ve animasyon

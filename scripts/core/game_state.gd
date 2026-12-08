@@ -26,7 +26,7 @@ var loaded_from_save := false
 var migrated_from := 0        # eski kayıt sürümü (ödül göçü için)
 var autotest := false
 var launch_mode := ""         # "" = ana menü, "new" = yeni oyun + sinematik, "continue"
-var settings := {"volume": 0.8, "shadows": true, "cam_sens": 1.0, "cinematic_seen": false}
+var settings := {"volume": 0.8, "shadows": true, "cam_sens": 1.0}
 
 const TUTORIAL_DONE := 7
 const PRICE_MULT := [1.0, 1.75, 2.75, 4.0, 5.5, 7.5]

@@ -48,6 +48,9 @@ var _pause: PanelContainer
 var _done_panel: PanelContainer
 var _done_box: VBoxContainer
 var _modal_open := false
+var _bubble: PanelContainer
+var _bubble_lbl: Label
+var _bubble_text := ""
 
 var _buttons: Array = []     # [Control, Callable]
 var _touch_btn := {}         # index -> Control
@@ -249,6 +252,84 @@ func _build_hud() -> void:
 	_hud.add_child(_banner)
 	_banner_lbl = UITheme.label(_banner, "", 17, UITheme.TEXT, "title_semi")
 	_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_build_bubble()
+
+
+## Ustanın başının üstündeki konuşma baloncuğu (yeni başlayanlara ne yapacağını söyler)
+func _build_bubble() -> void:
+	_bubble = PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.98, 0.95, 0.88, 0.97)
+	st.border_color = Color(0.78, 0.6, 0.34)
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(16)
+	st.content_margin_left = 16
+	st.content_margin_right = 16
+	st.content_margin_top = 9
+	st.content_margin_bottom = 9
+	st.shadow_color = Color(0, 0, 0, 0.3)
+	st.shadow_size = 6
+	st.shadow_offset = Vector2(0, 3)
+	_bubble.add_theme_stylebox_override("panel", st)
+	_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bubble.visible = false
+	_hud.add_child(_bubble)
+	_bubble_lbl = UITheme.label(_bubble, "", 18, Color(0.24, 0.15, 0.08), "title_semi")
+	_bubble_lbl.remove_theme_color_override("font_shadow_color")
+	_bubble_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var tail := BubbleTail.new()
+	tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tail.size = Vector2(1, 1)
+	_hud.add_child(tail)
+	_bubble.set_meta("tail", tail)
+
+
+## Baloncuğun ustayı gösteren kuyruğu
+class BubbleTail extends Control:
+	func _draw() -> void:
+		var c := Vector2.ZERO
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-13, -2), c + Vector2(13, -2), c + Vector2(0, 15)]), Color(0.98, 0.95, 0.88, 0.97))
+		draw_polyline(PackedVector2Array([c + Vector2(-13, 0), c + Vector2(0, 16), c + Vector2(13, 0)]), Color(0.78, 0.6, 0.34), 2.0, true)
+
+
+func _update_bubble() -> void:
+	var tail := _bubble.get_meta("tail") as Control
+	var tut: Tutorial = world.get("tutorial")
+	var txt := ""
+	if tut != null and tut.active() and not _modal_open:
+		txt = tut.bubble()
+	var cam := get_viewport().get_camera_3d()
+	if txt == "" or cam == null or player.rig == null or not player.rig.ok:
+		_bubble.visible = false
+		tail.visible = false
+		_bubble_text = ""
+		return
+	var head := player.rig.head_world() + Vector3(0, 0.55, 0)
+	if cam.is_position_behind(head):
+		_bubble.visible = false
+		tail.visible = false
+		return
+	if txt != _bubble_text:
+		_bubble_text = txt
+		_bubble_lbl.text = txt
+		_bubble.reset_size()
+		_bubble.modulate.a = 0.0
+		var tw := _bubble.create_tween()
+		tw.tween_property(_bubble, "modulate:a", 1.0, 0.2)
+	_bubble.visible = true
+	tail.visible = true
+	var sz := _bubble.size
+	var p := cam.unproject_position(head)
+	var vs := get_viewport().get_visible_rect().size
+	var pos := p - Vector2(sz.x * 0.5, sz.y + 18)
+	pos.x = clampf(pos.x, 12, vs.x - sz.x - 12)
+	pos.y = clampf(pos.y, 110, vs.y - sz.y - 120)
+	# hafif süzülme
+	pos.y += sin(Time.get_ticks_msec() * 0.003) * 3.0
+	_bubble.position = pos
+	tail.position = Vector2(clampf(p.x, pos.x + 22, pos.x + sz.x - 22), pos.y + sz.y)
+	tail.modulate.a = _bubble.modulate.a
+	tail.queue_redraw()
 
 
 func _joy_home() -> Vector2:
@@ -363,6 +444,7 @@ func _on_sprint() -> void:
 func _process(delta: float) -> void:
 	if player == null or not _hud.visible:
 		return
+	_update_bubble()
 	if _toast_t > 0.0:
 		_toast_t -= delta
 		_toast_lbl.modulate.a = clampf(_toast_t, 0.0, 1.0)

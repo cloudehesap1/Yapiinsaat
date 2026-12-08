@@ -24,15 +24,15 @@ var _autosave := 0.0
 var _obstacles: Array = []
 var _confetti: CPUParticles3D
 var _ring: MeshInstance3D
+var _guide: Node3D
 var _rewards: Array[Label3D] = []
 var _reward_i := 0
 var _reward_cool := 0.0
 var _idle_t := 0.0
-var state := "menu"          # menu / cinematic / play
+var state := "menu"          # menu / play
 var playing := false
 var tutorial: Tutorial
 var menu: MainMenu
-var cinematic: Cinematic
 var menu_cam: Camera3D
 var _menu_t := 0.0
 var sun: DirectionalLight3D
@@ -76,11 +76,12 @@ func _ready() -> void:
 	tutorial.world = self
 	add_child(tutorial)
 	_build_reward_labels()
+	_build_guide_arrow()
 	# Başlangıç durumu: ana menü / yeni oyun sinematiği / doğrudan devam
 	var mode := Game.launch_mode
 	Game.launch_mode = ""
 	if mode == "new":
-		start_cinematic()
+		_begin_fresh()
 	elif mode == "continue":
 		start_play()
 	else:
@@ -364,8 +365,11 @@ func _process(delta: float) -> void:
 	if not playing:
 		marker.visible = false
 		_ring.visible = false
+		if _guide != null:
+			_guide.visible = false
 		return
 	_reward_cool -= delta
+	_update_guide(delta)
 	_compute_objective()
 	var tgt := objective_target
 	var tut_active := tutorial.active()
@@ -423,38 +427,19 @@ func start_new_game() -> void:
 		get_tree().reload_current_scene()
 		return
 	Game.reset_state()
-	start_cinematic()
+	_begin_fresh()
 
 
 func continue_game() -> void:
 	start_play()
 
 
-func start_cinematic() -> void:
-	state = "cinematic"
-	playing = false
-	if menu != null:
-		menu.hide_menu()
-	player.input_enabled = false
+## Yeni oyun: hikâye sahnesi yok, usta başlangıç noktasında doğrudan işe başlar
+func _begin_fresh() -> void:
 	player.global_position = PLAYER_SPAWN
 	player.facing_yaw = 0.6
 	player.rotation.y = player.facing_yaw
 	player.cam_yaw = 0.6
-	player.snap_camera()
-	ui.set_hud_visible(false)
-	cinematic = Cinematic.new()
-	cinematic.world = self
-	add_child(cinematic)
-	cinematic.finished.connect(_on_cinematic_done)
-	cinematic.play()
-
-
-func _on_cinematic_done() -> void:
-	Game.settings["cinematic_seen"] = true
-	Game.save_settings()
-	if cinematic != null:
-		cinematic.queue_free()
-		cinematic = null
 	start_play()
 
 
@@ -485,6 +470,56 @@ func apply_settings() -> void:
 
 
 # ------------------------------------------------------------------ akçe efektleri
+## Yeni başlayanlar için: ustanın önünde, hedefi gösteren yer oku
+func _build_guide_arrow() -> void:
+	_guide = Node3D.new()
+	_guide.name = "GuideArrow"
+	add_child(_guide)
+	var pts := [Vector2(0, -0.62), Vector2(0.46, -0.12), Vector2(0.17, -0.12), Vector2(0.17, 0.48),
+		Vector2(-0.17, 0.48), Vector2(-0.17, -0.12), Vector2(-0.46, -0.12)]
+	for layer in [[1.16, 0.03, Color(0.18, 0.1, 0.04, 0.55)], [1.0, 0.05, Color(1.0, 0.8, 0.32, 0.92)]]:
+		var sc: float = layer[0]
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var tris := [[0, 1, 6], [2, 3, 4], [2, 4, 5]]
+		for t in tris:
+			for i in t:
+				var v: Vector2 = pts[i] * sc
+				st.set_normal(Vector3.UP)
+				st.add_vertex(Vector3(v.x, 0, v.y))
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		var m := StandardMaterial3D.new()
+		m.albedo_color = layer[2]
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.no_depth_test = false
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position.y = float(layer[1])
+		_guide.add_child(mi)
+	_guide.visible = false
+
+
+func _update_guide(delta: float) -> void:
+	var node: Interactable = tutorial.target_node() if tutorial.active() else null
+	if node == null or player.anim.is_busy() or ui.is_modal_open():
+		_guide.visible = false
+		return
+	var tp := node.global_position
+	var d := Vector3(tp.x - player.global_position.x, 0, tp.z - player.global_position.z)
+	if d.length() < 2.6 or node.in_range(player.global_position):
+		_guide.visible = false
+		return
+	var dir := d.normalized()
+	var pulse := 1.15 + 0.22 * sin(Time.get_ticks_msec() * 0.006)
+	_guide.visible = true
+	_guide.global_position = player.global_position + dir * pulse + Vector3(0, 0.0, 0)
+	var want := atan2(-dir.x, -dir.z)
+	_guide.rotation.y = lerp_angle(_guide.rotation.y, want, 1.0 - exp(-14.0 * delta))
+
+
 func _build_reward_labels() -> void:
 	for i in range(10):
 		var l := Label3D.new()

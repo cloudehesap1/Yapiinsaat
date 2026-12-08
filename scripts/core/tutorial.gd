@@ -106,6 +106,70 @@ func desc() -> String:
 	return ""
 
 
+## Okun ve baloncuğun ilgilendiği istasyon
+func target_node() -> Interactable:
+	if not active():
+		return null
+	var p := _p()
+	var site := _site()
+	match Game.tutorial_step:
+		0:
+			return world.get("mud_pit")
+		1, 2:
+			if p.inv.kind == BrickInventory.Kind.WET:
+				return _yard()
+			var m := _mold_state_any([MoldStation.S.POURED, MoldStation.S.FILLED, MoldStation.S.DEMOLDED])
+			if m == null:
+				m = _mold_state_any([MoldStation.S.EMPTY])
+			return m
+		3:
+			return _yard()
+		4, 5:
+			return site.delivery if site != null else null
+	return null
+
+
+## Baloncuk: ustanın kısa söylemi (birkaç kelime)
+func bubble() -> String:
+	if not active():
+		return ""
+	var p := _p()
+	var node := target_node()
+	# Hedefin yanındaysa ve yapılabilecek iş varsa: hangi butona basacağını söyle
+	if node != null and p.current_target == node and p.current_action.get("enabled", false) and not p.anim.is_busy():
+		return "Büyük butona bas: %s" % str(p.current_action.get("label", ""))
+	if p.anim.is_busy():
+		return ""
+	var site := _site()
+	match Game.tutorial_step:
+		0:
+			return "Çamur haznesine git"
+		1:
+			if _mold_state_any([MoldStation.S.POURED]) != null:
+				return "Kalıba git, çamuru bastır"
+			return "Çamuru kalıba götür"
+		2:
+			if p.inv.kind == BrickInventory.Kind.WET:
+				return "Tuğlaları kurutma alanına taşı"
+			if _mold_state_any([MoldStation.S.DEMOLDED]) != null:
+				return "Yaş tuğlaları al"
+			return "Kalıba git, kalıbı kaldır"
+		3:
+			if _yard().dry_count() > 0:
+				return "Kuru tuğlaları topla"
+			var n := _yard().next_dry_in()
+			if n < INF:
+				return "Tuğlalar kuruyor… %d sn" % int(ceil(n))
+			return "Kurutma alanına git"
+		4:
+			return "Tuğlaları şantiyeye taşı"
+		5:
+			return "TESLİM halkasına git"
+		6:
+			return "Akçe kazandın! Yetenekler'e bak"
+	return ""
+
+
 func target() -> Vector3:
 	if not active():
 		return Vector3.INF

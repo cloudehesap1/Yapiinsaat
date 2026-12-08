@@ -182,31 +182,23 @@ func _phase1() -> void:
 	await _wait(0.4)
 	await _shot("menu_skills")
 	ui._close(ui._shop)
-	# --- Oyuna Başla -> sinematik
+	# --- Oyuna Başla: hikâye sahnesi yok, doğrudan oyun
 	world.call("start_new_game")
-	await _frames(5)
-	_log("Sinematik başladı", world.get("state") == "cinematic", "")
-	var cin: Cinematic = world.get("cinematic")
-	var cin_len := cin.total if cin != null else 0.0
-	_log("Sinematik süresi 25-35 sn", cin_len >= 25.0 and cin_len <= 35.0, "%.1f sn" % cin_len)
-	Engine.time_scale = 2.0
-	await _wait(2.5)
-	await _shot("cinematic_1")
-	await _wait(12.0)
-	await _shot("cinematic_2")
-	await _wait(9.0)
-	await _shot("cinematic_master")
-	var tt := 0.0
-	while world.get("state") != "play" and tt < 20.0:
-		await _wait(0.5)
-		tt += 0.5
-	Engine.time_scale = 1.0
-	_log("Sinematik bitti, kontrol oyuncuda", world.get("state") == "play" and p.input_enabled, "")
-	_log("Sinematikte başka insan yok", _humans() == 1, "")
+	await _frames(10)
+	_log("Hikâye sahnesi yok: Oyuna Başla → doğrudan oyun", world.get("state") == "play" and p.input_enabled and world.get("cinematic") == null, "")
 	var tut: Tutorial = world.get("tutorial")
 	_log("Eğitim başladı: Görev 1", tut.active() and tut.step() == 0, tut.title())
 	_log("Akçe 0'dan başlıyor", Game.money == 0, "akçe=%d" % Game.money)
 	await _wait(1.0)
+	var pit0: MudPit = world.get("mud_pit")
+	var guide: Node3D = world.get("_guide")
+	var to_t := pit0.global_position - p.global_position
+	to_t.y = 0
+	var fwd_g := -guide.global_transform.basis.z
+	fwd_g.y = 0
+	var dotp := fwd_g.normalized().dot(to_t.normalized())
+	_log("Yön oku hedefi (çamur haznesi) gösteriyor", guide.visible and dotp > 0.9, "yön uyumu=%.2f" % dotp)
+	_log("Baloncuk ne yapılacağını söylüyor", ui._bubble.visible and ui._bubble_lbl.text == "Çamur haznesine git", "'%s'" % ui._bubble_lbl.text)
 	await _shot("hud_start")
 	_log("Karakter: Mixamo FBX yüklendi", rig != null and rig.ok and lib != null and lib.missing.is_empty(),
 		"kemik=%d, klip=%d" % [rig.skeleton.get_bone_count(), lib.library.get_animation_list().size()])
@@ -226,7 +218,15 @@ func _phase1() -> void:
 	# --- Görev 1: çamur
 	var pit: MudPit = world.get("mud_pit")
 	await _walk_to(pit.global_position + Vector3(1.75, 0, 0.2), 1.0, 0.3)
+	await _frames(12)
+	_log("Hedefte baloncuk hangi butona basılacağını söylüyor", ui._bubble_lbl.text.contains("Çamur Al"), "'%s'" % ui._bubble_lbl.text)
+	_log("Hedefe varınca yön oku gizlenir", not guide.visible, "")
+	await _shot("bubble_at_pit")
 	await _do_interact(pit, ["pick_up"], "Çamur alır (Pick Up)")
+	await _frames(10)
+	_log("Baloncuk sonraki işi söylüyor", ui._bubble_lbl.text == "Çamuru kalıba götür", "'%s'" % ui._bubble_lbl.text)
+	await _wait(0.3)
+	await _shot("bubble_to_mold")
 	await _frames(10)
 	_log("Eğitim: Görev 1 → 2 (İlk malzemeni topla)", tut.step() == 1, "görev=%d" % (tut.step() + 1))
 	# --- Görev 2: kalıp
@@ -245,6 +245,7 @@ func _phase1() -> void:
 	await _do_interact(yard, ["place_brick"], "Kurumaya dizer")
 	await _wait(1.0)
 	_log("Eğitim: Görev 3 → 4 (İlk tuğlalarını üret)", tut.step() == 3, "görev=%d" % (tut.step() + 1))
+	_log("Kururken baloncuk süreyi söylüyor", ui._bubble_lbl.text.begins_with("Tuğlalar kuruyor"), "'%s'" % ui._bubble_lbl.text)
 	await _shot("tutorial_drying")
 	Engine.time_scale = 6.0
 	tt = 0.0
@@ -259,6 +260,8 @@ func _phase1() -> void:
 	await _walk_to(site.delivery.global_position + Vector3(0, 0, 0.8), 1.0, 0.6, 40.0)
 	await _frames(10)
 	_log("Eğitim: Görev 5 → 6 (İnşaat alanına git)", tut.step() == 5, "görev=%d" % (tut.step() + 1))
+	_log("Şantiyede baloncuk: Teslim Et", ui._bubble_lbl.text.contains("Teslim Et"), "'%s'" % ui._bubble_lbl.text)
+	await _shot("bubble_deliver")
 	await _do_interact(site.delivery, ["put_down"], "Tuğlaları teslim eder")
 	await _wait(3.0)
 	_log("Tuğlalar doğru yerlere yerleşti", site.placed == n_wet, "yerleşen=%d" % site.placed)

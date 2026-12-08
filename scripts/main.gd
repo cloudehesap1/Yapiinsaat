@@ -615,6 +615,7 @@ func apply_settings() -> void:
 var _guide_dir := Vector3.ZERO
 var _guide_mat: ShaderMaterial
 var _guide_a := 0.0
+var _guide_a_sent := -1.0
 
 
 func _build_guide_arrow() -> void:
@@ -654,7 +655,10 @@ func _update_guide(delta: float, tp: Vector3, want: bool) -> void:
 	var x := Vector3.UP.cross(-f).normalized()
 	var pos := Vector3(player.global_position.x, 0.04, player.global_position.z)
 	_guide.global_transform = Transform3D(Basis(x, Vector3.UP, -f), pos)
-	_guide_mat.set_shader_parameter("alpha", _guide_a)
+	var qa := snappedf(_guide_a, 0.1)
+	if absf(qa - _guide_a_sent) > 0.001:
+		_guide_a_sent = qa
+		_guide_mat.set_shader_parameter("alpha", qa)
 
 
 func guide_direction() -> Vector3:

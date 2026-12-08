@@ -117,10 +117,16 @@ func _process(delta: float) -> void:
 		var sl: Dictionary = slots[i]
 		if sl["s"] == Slot.DRYING:
 			sl["t"] = float(sl["t"]) + delta
+			var q := int(float(sl["t"]) / dt * 8.0)
 			if float(sl["t"]) >= dt:
 				sl["s"] = Slot.DRY
+				q = 99
 			nearest = minf(nearest, dt - float(sl["t"]))
-			_refresh(i)
+			# GPU arabelleği her karede değil, yalnız görünüm adımı değişince yenilenir
+			# (Mali sürücüsünde her kare yeniden yükleme bellek eşlemelerini tüketip çöküyordu)
+			if int(sl.get("q", -1)) != q:
+				sl["q"] = q
+				_refresh(i)
 	if nearest < INF:
 		_timer_label.text = "Kuruyor · %d sn" % int(ceil(nearest))
 	else:

@@ -680,7 +680,7 @@ uniform float flow = 0.0;
 uniform float wscale = 1.0;
 uniform float foam = 0.0;
 uniform vec2 rip_c = vec2(0.0);
-uniform float rip_t = 99.0;
+uniform float rip_on = 0.0;
 varying vec3 wp;
 varying vec3 lp;
 void vertex() {
@@ -710,8 +710,7 @@ void fragment() {
 	vec2 n2 = vec2(hx, hz) * (flow > 0.0 ? 4.0 : 0.9);
 	// dökülen suyun yaydığı halkalar
 	float rd = length(lp.xz - rip_c);
-	float front = rip_t * 0.55;
-	float ring = sin(rd * 46.0 - rip_t * 16.0) * exp(-rip_t * 2.4) * (1.0 - smoothstep(front - 0.02, front + 0.06, rd));
+	float ring = rip_on * sin(rd * 46.0 - TIME * 16.0) * exp(-rd * 3.2);
 	n2 += (lp.xz - rip_c) / max(rd, 0.001) * ring * 0.9;
 	NORMAL_MAP = vec3(clamp(n2 * 0.5 + 0.5, 0.0, 1.0), 1.0);
 	NORMAL_MAP_DEPTH = 1.0;

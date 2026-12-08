@@ -173,7 +173,6 @@ func set_menu_preview(v: bool) -> void:
 func _update_stream(delta: float) -> void:
 	if _stream == null:
 		return
-	_rip_t += delta
 	var a := _pour_actor
 	var pouring := a != null and is_instance_valid(a) and a.anim.action == "pour_mud" and a.inv.tray_tilt > 0.45
 	if pouring:
@@ -181,6 +180,7 @@ func _update_stream(delta: float) -> void:
 	if not pouring:
 		if _stream.visible:
 			_stream.visible = false
+			_water_mat.set_shader_parameter("rip_on", 0.0)
 		if a != null and (not is_instance_valid(a) or a.anim.action != "pour_mud"):
 			_pour_actor = null
 	else:
@@ -202,14 +202,15 @@ func _update_stream(delta: float) -> void:
 		x = x.normalized()
 		var z := x.cross(y).normalized()
 		_stream.global_transform = Transform3D(Basis(x, y * ln, z), (top + bottom) * 0.5)
-		_stream.material_override = Vis.water_material("flow" if is_w else "soil")
-		_stream.visible = true
-		# akış sürdükçe halkalar yeniden doğar
-		if _rip_t > 0.45:
-			_rip_t = 0.0
+		var sm: Material = Vis.water_material("flow" if is_w else "soil")
+		if _stream.material_override != sm:
+			_stream.material_override = sm
+		if not _stream.visible:
+			_stream.visible = true
 			var lpnt := _water.to_local(bottom)
 			_water_mat.set_shader_parameter("rip_c", Vector2(lpnt.x, lpnt.z))
-	_water_mat.set_shader_parameter("rip_t", _rip_t)
+			_water_mat.set_shader_parameter("rip_on", 1.0)
+
 
 
 func _ripple() -> void:

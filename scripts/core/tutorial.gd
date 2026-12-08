@@ -1,6 +1,6 @@
 class_name Tutorial
 extends Node
-## Aşamalı eğitim: 7 görev. Oyuncunun hareketini kısıtlamaz; her görev oyun
+## Aşamalı eğitim: 8 görev. Oyuncunun hareketini kısıtlamaz; her görev oyun
 ## durumundan izlenir (ileri atlanırsa sonraki görevler de kendiliğinden geçer).
 ## Görev değişince kamera yumuşakça hedefe döner, hedef halka ve okla vurgulanır.
 
@@ -10,6 +10,7 @@ const TITLES := [
 	"İlk malzemeni topla",
 	"Kalıbı doldur",
 	"İlk tuğlalarını üret",
+	"Kururken yeni tuğla yap",
 	"Tuğlalarını topla",
 	"İnşaat alanına git",
 	"İlk tuğlanı yerleştir",
@@ -89,19 +90,25 @@ func desc() -> String:
 				return "Kalıbı kaldır, tuğlalar ortaya çıksın: ‘Kalıbı Kaldır’."
 			return "Kalıbı tamamla ve yaş tuğlaları kurutmaya diz."
 		3:
+			var n3 := _yard().next_dry_in()
+			var tail := (" (kurumaya %d sn)" % int(ceil(n3))) if n3 < INF else ""
+			if p.inv.kind == BrickInventory.Kind.MUD:
+				return "Çamuru boş kalıba dök. Usta, tuğlalar kururken üretmeye devam eder%s." % tail
+			return "Tuğlalar kururken boş bekleme: Çamur Haznesi'ne dön, yeni çamur al ve kalıba dök%s." % tail
+		4:
 			var n := _yard().next_dry_in()
 			if _yard().dry_count() > 0:
 				return "Tuğlalar kurudu! Kurutma alanında ‘Kuru Tuğla Topla’ya bas."
 			if n < INF:
-				return "Tuğlalar güneşte kuruyor… %d sn. Bu sırada yeni çamur da alabilirsin." % int(ceil(n))
+				return "Tuğlalar güneşte kuruyor… %d sn. Kalıptaki yeni tuğlaları da kurutmaya dizebilirsin." % int(ceil(n))
 			return "Kuruyan tuğlaları kurutma alanından topla."
-		4:
+		5:
 			if site != null:
 				return "Kuru tuğlaları %s şantiyesindeki TESLİM halkasına götür." % site.bp.title
 			return "İnşaat alanına git."
-		5:
-			return "TESLİM alanında ‘Teslim Et’e bas — tuğlalar plandaki yerlerine kendiliğinden dizilir."
 		6:
+			return "TESLİM alanında ‘Teslim Et’e bas — tuğlalar plandaki yerlerine kendiliğinden dizilir."
+		7:
 			return "Yerleşen her tuğla 1 akçe kazandırır. Akçeni ‘Yetenekler’de ustalığını geliştirmek için harca."
 	return ""
 
@@ -123,8 +130,13 @@ func target_node() -> Interactable:
 				m = _mold_state_any([MoldStation.S.EMPTY])
 			return m
 		3:
+			if p.inv.kind == BrickInventory.Kind.MUD:
+				var em := _mold_state_any([MoldStation.S.EMPTY])
+				return em
+			return world.get("mud_pit")
+		4:
 			return _yard()
-		4, 5:
+		5, 6:
 			return site.delivery if site != null else null
 	return null
 
@@ -155,17 +167,21 @@ func bubble() -> String:
 				return "Yaş tuğlaları al"
 			return "Kalıba git, kalıbı kaldır"
 		3:
+			if p.inv.kind == BrickInventory.Kind.MUD:
+				return "Çamuru boş kalıba dök"
+			return "Kururken boş durma: yeni çamur al"
+		4:
 			if _yard().dry_count() > 0:
 				return "Kuru tuğlaları topla"
 			var n := _yard().next_dry_in()
 			if n < INF:
 				return "Tuğlalar kuruyor… %d sn" % int(ceil(n))
 			return "Kurutma alanına git"
-		4:
-			return "Tuğlaları şantiyeye taşı"
 		5:
-			return "TESLİM halkasına git"
+			return "Tuğlaları şantiyeye taşı"
 		6:
+			return "TESLİM halkasına git"
+		7:
 			return "Akçe kazandın! Yetenekler'e bak"
 	return ""
 
@@ -186,8 +202,11 @@ func target() -> Vector3:
 				m = _mold_state_any([MoldStation.S.EMPTY])
 			return m.global_position if m != null else Vector3.INF
 		3:
+			var tn := target_node()
+			return tn.global_position if tn != null else Vector3.INF
+		4:
 			return _yard().global_position
-		4, 5:
+		5, 6:
 			return site.delivery.global_position if site != null else Vector3.INF
 	return Vector3.INF
 
@@ -208,12 +227,15 @@ func _done(s: int) -> bool:
 		2:
 			return yard_n > 0 or k == BrickInventory.Kind.DRY or placed > 0
 		3:
-			return k == BrickInventory.Kind.DRY or (p.cart != null and p.cart.load_count > 0) or delivered > 0
+			# ilk tuğlalar kururken kalıp yeniden dolduruldu mu?
+			return _mold_state_any([MoldStation.S.POURED, MoldStation.S.FILLED, MoldStation.S.DEMOLDED]) != null
 		4:
-			return (site != null and site.delivery.in_range(p.global_position)) or delivered > 0
+			return k == BrickInventory.Kind.DRY or (p.cart != null and p.cart.load_count > 0) or delivered > 0
 		5:
-			return placed > 0
+			return (site != null and site.delivery.in_range(p.global_position)) or delivered > 0
 		6:
+			return placed > 0
+		7:
 			return Game.money >= 1 and (_skills_opened or _t > 20.0)
 	return false
 

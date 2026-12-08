@@ -36,6 +36,10 @@ var menu: MainMenu
 var menu_cam: Camera3D
 var _menu_t := 0.0
 var sun: DirectionalLight3D
+var menu_scene: MenuMudScene
+var _resume_pos := Vector3.ZERO
+var _resume_yaw := 0.0
+var _resume_cart := false
 
 
 func _ready() -> void:
@@ -148,9 +152,9 @@ func _build_marker() -> void:
 	marker.name = "ObjectiveMarker"
 	add_child(marker)
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.28
+	cm.top_radius = 0.17
 	cm.bottom_radius = 0.0
-	cm.height = 0.5
+	cm.height = 0.32
 	cm.radial_segments = 4
 	var mi := MeshInstance3D.new()
 	mi.mesh = cm
@@ -355,10 +359,14 @@ func _first_mold(st: int) -> Vector3:
 func _process(delta: float) -> void:
 	if state == "menu":
 		_menu_t += delta
-		var c := player.global_position + Vector3(0, 1.1, 0)
-		var a := 0.9 + _menu_t * 0.05
-		menu_cam.global_position = c + Vector3(sin(a) * 5.2, 1.5 + sin(_menu_t * 0.2) * 0.2, cos(a) * 5.2)
-		menu_cam.look_at(c + Vector3(-1.2, 0.2, 0), Vector3.UP)
+		# usta ile hazne arası; yavaş, dar bir yay çizen sinematik kamera
+		var c := (player.global_position * 0.62 + mud_pit.global_position * 0.38) + Vector3(0, 0.75, 0)
+		var a := 0.55 + sin(_menu_t * 0.11) * 0.32
+		var cam_pos := c + Vector3(sin(a) * 4.6, 1.55 + sin(_menu_t * 0.17) * 0.12, cos(a) * 4.6)
+		menu_cam.global_position = cam_pos
+		var f := (c - cam_pos).normalized()
+		var right := f.cross(Vector3.UP).normalized()
+		menu_cam.look_at(c - right * 1.35, Vector3.UP)
 		marker.visible = false
 		_ring.visible = false
 		return
@@ -404,7 +412,16 @@ func open_menu() -> void:
 	state = "menu"
 	playing = false
 	player.input_enabled = false
-	player.global_position = Vector3(-1.4, 0, 3.6) if not Game.loaded_from_save else player.global_position
+	_resume_pos = player.global_position
+	_resume_yaw = player.facing_yaw
+	_resume_cart = player.cart != null
+	if player.cart != null:
+		player.cart.detach()
+	if menu_scene == null:
+		menu_scene = MenuMudScene.new()
+		menu_scene.world = self
+		add_child(menu_scene)
+	menu_scene.start()
 	if menu_cam == null:
 		menu_cam = Camera3D.new()
 		menu_cam.fov = 50.0
@@ -431,11 +448,25 @@ func start_new_game() -> void:
 
 
 func continue_game() -> void:
+	_leave_menu_scene()
+	player.global_position = _resume_pos
+	player.facing_yaw = _resume_yaw
+	player.rotation.y = _resume_yaw
+	if _resume_cart and Game.has_cart():
+		cart.global_position = _resume_pos + Vector3(0, 0, -1.3)
+		cart.attach(player)
 	start_play()
+
+
+func _leave_menu_scene() -> void:
+	if menu_scene != null:
+		menu_scene.stop()
 
 
 ## Yeni oyun: hikâye sahnesi yok, usta başlangıç noktasında doğrudan işe başlar
 func _begin_fresh() -> void:
+	_leave_menu_scene()
+	player.inv.clear()
 	player.global_position = PLAYER_SPAWN
 	player.facing_yaw = 0.6
 	player.rotation.y = player.facing_yaw
@@ -470,36 +501,64 @@ func apply_settings() -> void:
 
 
 # ------------------------------------------------------------------ akçe efektleri
-## Yeni başlayanlar için: ustanın önünde, hedefi gösteren yer oku
+## Yeni başlayanlar için yön işareti: ustanın önünde, hedefe doğru sırayla
+## parlayan üç ince ok başı (navigasyon izi). Sade, küçük, oyunu kapatmaz.
+var _chev_mats: Array[StandardMaterial3D] = []
+var _chevs: Array[Node3D] = []
+
+
+func _chevron_mesh(scale_: float) -> ArrayMesh:
+	# ok başı (V): dış kenar + kalınlık
+	var A := Vector2(-0.2, 0.07) * scale_
+	var B := Vector2(0, -0.13) * scale_
+	var C := Vector2(0.2, 0.07) * scale_
+	var D := Vector2(0.2, 0.14) * scale_
+	var E := Vector2(0, -0.06) * scale_
+	var F := Vector2(-0.2, 0.14) * scale_
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for tri in [[A, B, E], [A, E, F], [B, C, D], [B, D, E]]:
+		for v in tri:
+			var w: Vector2 = v
+			st.set_normal(Vector3.UP)
+			st.add_vertex(Vector3(w.x, 0, w.y))
+	return st.commit()
+
+
 func _build_guide_arrow() -> void:
 	_guide = Node3D.new()
 	_guide.name = "GuideArrow"
 	add_child(_guide)
-	var pts := [Vector2(0, -0.62), Vector2(0.46, -0.12), Vector2(0.17, -0.12), Vector2(0.17, 0.48),
-		Vector2(-0.17, 0.48), Vector2(-0.17, -0.12), Vector2(-0.46, -0.12)]
-	for layer in [[1.16, 0.03, Color(0.18, 0.1, 0.04, 0.55)], [1.0, 0.05, Color(1.0, 0.8, 0.32, 0.92)]]:
-		var sc: float = layer[0]
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var tris := [[0, 1, 6], [2, 3, 4], [2, 4, 5]]
-		for t in tris:
-			for i in t:
-				var v: Vector2 = pts[i] * sc
-				st.set_normal(Vector3.UP)
-				st.add_vertex(Vector3(v.x, 0, v.y))
+	var shadow_mat := StandardMaterial3D.new()
+	shadow_mat.albedo_color = Color(0.12, 0.07, 0.03, 0.28)
+	shadow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shadow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	shadow_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var fg := _chevron_mesh(1.0)
+	var bg := _chevron_mesh(1.22)
+	for i in range(3):
+		var n := Node3D.new()
+		n.position = Vector3(0, 0, -0.34 * i)
+		_guide.add_child(n)
+		var sh := MeshInstance3D.new()
+		sh.mesh = bg
+		sh.material_override = shadow_mat
+		sh.position = Vector3(0, 0.03, 0.015)
+		sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(sh)
 		var mi := MeshInstance3D.new()
-		mi.mesh = st.commit()
+		mi.mesh = fg
 		var m := StandardMaterial3D.new()
-		m.albedo_color = layer[2]
+		m.albedo_color = Color(1.0, 0.92, 0.7, 0.9)
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.no_depth_test = false
 		mi.material_override = m
+		mi.position = Vector3(0, 0.045, 0)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.position.y = float(layer[1])
-		_guide.add_child(mi)
-	_guide.scale = Vector3(1.55, 1.0, 1.55)
+		n.add_child(mi)
+		_chev_mats.append(m)
+		_chevs.append(n)
 	_guide.visible = false
 
 
@@ -510,15 +569,21 @@ func _update_guide(delta: float) -> void:
 		return
 	var tp := node.global_position
 	var d := Vector3(tp.x - player.global_position.x, 0, tp.z - player.global_position.z)
-	if d.length() < 3.0 or node.in_range(player.global_position):
+	if d.length() < 2.6 or node.in_range(player.global_position):
 		_guide.visible = false
 		return
 	var dir := d.normalized()
-	var pulse := 1.85 + 0.28 * sin(Time.get_ticks_msec() * 0.006)
 	_guide.visible = true
-	_guide.global_position = player.global_position + dir * pulse + Vector3(0, 0.0, 0)
+	_guide.global_position = player.global_position + dir * 0.95
 	var want := atan2(-dir.x, -dir.z)
 	_guide.rotation.y = lerp_angle(_guide.rotation.y, want, 1.0 - exp(-14.0 * delta))
+	# ileri doğru akan parıltı
+	var t := Time.get_ticks_msec() * 0.001
+	for i in range(_chev_mats.size()):
+		var ph := fposmod(t * 1.6 - i * 0.28, 1.0)
+		var glow := pow(maxf(0.0, sin(ph * PI)), 2.0)
+		_chev_mats[i].albedo_color = Color(1.0, 0.92 - 0.1 * glow, 0.7 - 0.25 * glow, 0.3 + 0.65 * glow)
+		_chevs[i].scale = Vector3.ONE * (0.92 + 0.12 * glow)
 
 
 func _build_reward_labels() -> void:

@@ -508,7 +508,7 @@ func _process(delta: float) -> void:
 	# görev kartı
 	var tut: Tutorial = world.get("tutorial")
 	if tut != null and tut.active():
-		_task_head.text = "GÖREV %d / 7" % (tut.step() + 1)
+		_task_head.text = "GÖREV %d / %d" % [tut.step() + 1, Tutorial.TITLES.size()]
 		_task_title.text = tut.title()
 		_task_desc.text = tut.desc()
 	else:

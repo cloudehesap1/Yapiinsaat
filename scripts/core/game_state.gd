@@ -11,7 +11,7 @@ signal brick_rewarded(pos: Vector3)
 
 const SAVE_PATH := "user://brickforge_save.json"
 const SETTINGS_PATH := "user://settings.cfg"
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 
 var world: Node = null
 var money := 0
@@ -28,7 +28,7 @@ var autotest := false
 var launch_mode := ""         # "" = ana menü, "new" = yeni oyun + sinematik, "continue"
 var settings := {"volume": 0.8, "shadows": true, "cam_sens": 1.0}
 
-const TUTORIAL_DONE := 7
+const TUTORIAL_DONE := 8
 const PRICE_MULT := [1.0, 1.75, 2.75, 4.0, 5.5, 7.5]
 
 # Yetenekler: her biri oyunda gerçek bir değeri değiştirir (aşağıdaki türetilmiş değerler)
@@ -323,7 +323,12 @@ func apply_save(d: Dictionary) -> Dictionary:
 		var bp := ConstructionBlueprint.make(p)
 		mark_rewarded_upto(p, bp.brick_count())
 	tutorial_step = int(d.get("tutorial_step", TUTORIAL_DONE if ver < 4 else 0))
-	migrated_from = ver if ver < SAVE_VERSION else 0
+	# v5: 4. sıraya "Kururken yeni tuğla yap" görevi eklendi → eski numaralar kayar
+	if ver == 4 and tutorial_step >= 3:
+		tutorial_step += 1
+	if ver < 4:
+		tutorial_step = TUTORIAL_DONE
+	migrated_from = ver if ver < 4 else 0
 	loaded_from_save = true
 	var w: Dictionary = d.get("world", {})
 	w["_elapsed"] = maxf(0.0, Time.get_unix_time_from_system() - float(d.get("time", Time.get_unix_time_from_system())))

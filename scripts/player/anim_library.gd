@@ -317,6 +317,25 @@ func pose_crouch(depth: float, reach: float, grip: float) -> Dictionary:
 	return p
 
 
+## Çapayla çamur karıştırma (toprak + su): öne eğik, kollar çapayı ileri-geri çeker
+func pose_mix(t: float) -> Dictionary:
+	var s := sin(t * TAU)
+	var c := cos(t * TAU)
+	var p := pose_crouch(0.38, 0.55, 1.0)
+	p["Spine"] = R(26.0 + 6.0 * s, 4.0 * c, 0)
+	p["Spine1"] = R(10.0 + 3.0 * s, 3.0 * c, 0)
+	p["Spine2"] = R(4.0)
+	p["Neck"] = R(-14.0 - 4.0 * s)
+	p["Head"] = R(-8.0)
+	arms(p, R(-48.0 - 24.0 * s, 0, -64), R(0, -34.0 - 16.0 * s, 0), R(0, 0, 10), 1.0)
+	p["RightArm"] = mir(R(-40.0 - 24.0 * s, 0, -66))
+	p["LeftShoulder"] = R(0, -6.0 - 3.0 * s, 0)
+	p["RightShoulder"] = mir(R(0, -6.0 - 3.0 * s, 0))
+	leg(p, "Left", -30.0 - 4.0 * s, 40.0 + 6.0 * s, 0.0, 6.0)
+	leg(p, "Right", -14.0 - 3.0 * s, 30.0 + 5.0 * s, 0.0, 6.0)
+	return p
+
+
 # ---------------------------------------------------------------- klip tanımları
 ## Her tek seferlik klip: [ [zaman, poz], ... ]
 func _clip_keys(name: String) -> Array:
@@ -431,6 +450,7 @@ const LOOPS := {
 	"pull_cart": [1.3, 20, "cart_back"],
 	"turn_left": [0.62, 12, "turn_l"],
 	"turn_right": [0.62, 12, "turn_r"],
+	"mix_mud": [2.0, 16, "mix"],
 }
 
 
@@ -441,6 +461,7 @@ func _loop_pose(kind: String, t: float) -> Dictionary:
 		"cart_idle": return pose_cart_idle(t)
 		"turn_l": return pose_turn(t, 1.0)
 		"turn_r": return pose_turn(t, -1.0)
+		"mix": return pose_mix(t)
 	return pose_gait(t, kind)
 
 
@@ -454,7 +475,7 @@ func _build_all() -> void:
 		for i in range(samples):
 			var t := float(i) / float(samples)
 			keys.append([t * length, _loop_pose(kind, t)])
-		var anim := _make_anim(keys, length, true, false)
+		var anim := _make_anim(keys, length, true, kind == "mix")
 		library.add_animation(n, anim)
 		# basan ayağın geriye kayma hızı (sol ayak t=0.25 -> 0.75 arası yerde)
 		if kind in ["walk", "run", "sprint", "carry", "carry_run", "cart", "cart_back"]:

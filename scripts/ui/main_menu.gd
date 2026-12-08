@@ -55,9 +55,8 @@ func _ready() -> void:
 	_col.position = Vector2(78, 56)
 	_col.add_theme_constant_override("separation", 12)
 	_root.add_child(_col)
-	UITheme.label(_col, "KERPİÇ USTASININ YOLCULUĞU", 18, Color(0.88, 0.72, 0.46), "semi")
-	var title := UITheme.label(_col, "BRICKFORGE", 104, Color(0.98, 0.93, 0.83), "title")
-	title.add_theme_constant_override("line_spacing", -20)
+	UITheme.label(_col, "KERPİÇ USTASININ YOLCULUĞU", 15, Color(0.88, 0.72, 0.46), "caps")
+	var title := UITheme.label(_col, "BRICKFORGE", 78, Color(0.98, 0.93, 0.83), "display")
 	var line := ColorRect.new()
 	line.color = Color(0.85, 0.66, 0.38, 0.8)
 	line.custom_minimum_size = Vector2(360, 2)
@@ -114,21 +113,21 @@ func hide_menu() -> void:
 func _refresh_progress() -> void:
 	for c in _progress.get_children():
 		c.queue_free()
-	UITheme.label(_progress, "İLERLEME", 16, Color(0.88, 0.72, 0.46), "semi")
+	UITheme.label(_progress, "İLERLEME", 13, Color(0.88, 0.72, 0.46), "caps")
 	var site: ConstructionSite = world.call("active_site")
 	if not Game.loaded_from_save:
-		UITheme.label(_progress, "Henüz başlanmadı", 24, UITheme.TEXT, "title_semi")
+		UITheme.label(_progress, "Henüz başlanmadı", 20, UITheme.TEXT, "title")
 		UITheme.label(_progress, "İlk proje: Kerpiç Duvar · 10 farklı yapı seni bekliyor", 17, UITheme.TEXT_DIM)
 		return
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 10)
 	_progress.add_child(hb)
-	UITheme.label(hb, "Usta Seviyesi %d" % Game.level(), 24, UITheme.TEXT, "title_semi")
+	UITheme.label(hb, "Usta Seviyesi %d" % Game.level(), 20, UITheme.TEXT, "title")
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(sp)
 	UITheme.coin(hb, 24)
-	UITheme.label(hb, "%d" % Game.money, 22, UITheme.GOLD, "semi")
+	UITheme.label(hb, "%d" % Game.money, 20, UITheme.GOLD, "title")
 	if site != null:
 		UITheme.label(_progress, "Proje %d/10 · %s" % [site.index + 1, site.bp.title], 19, UITheme.TEXT_DIM)
 		var bar := ProgressBar.new()
@@ -158,7 +157,7 @@ func _build_confirm() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 14)
 	_confirm.add_child(vb)
-	UITheme.label(vb, "Yeni oyun başlasın mı?", 32, UITheme.TEXT, "title")
+	UITheme.label(vb, "Yeni oyun başlasın mı?", 25, UITheme.TEXT, "title")
 	var l := UITheme.label(vb, "Mevcut ilerlemen, akçelerin ve yeteneklerin silinecek.", 19, UITheme.TEXT_DIM)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var hb := HBoxContainer.new()

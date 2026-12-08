@@ -392,6 +392,7 @@ static func label(parent: Node, text: String, pos: Vector3, size := 48, color :=
 	l.no_depth_test = false
 	l.double_sided = true
 	l.layers = 2   # tabelalar: menü/sinematik kamerasında gizlenir
+	l.font = UITheme.font("title")
 	parent.add_child(l)
 	return l
 

@@ -55,8 +55,8 @@ func _ready() -> void:
 	_caption.offset_bottom = -14
 	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_caption.add_theme_font_override("font", load("res://assets/fonts/CrimsonText-SemiBold.ttf"))
-	_caption.add_theme_font_size_override("font_size", 38)
+	_caption.add_theme_font_override("font", UITheme.font("caption"))
+	_caption.add_theme_font_size_override("font_size", 29)
 	_caption.add_theme_color_override("font_color", Color(0.98, 0.93, 0.82))
 	_caption.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	_caption.add_theme_constant_override("shadow_offset_y", 2)
@@ -64,7 +64,7 @@ func _ready() -> void:
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_caption)
 	_skip = Button.new()
-	_skip.text = "Geç  ›"
+	_skip.text = "GEÇ  ›"
 	_skip.flat = true
 	_skip.anchor_left = 1.0
 	_skip.anchor_right = 1.0
@@ -72,8 +72,8 @@ func _ready() -> void:
 	_skip.offset_right = -24
 	_skip.offset_top = 16
 	_skip.offset_bottom = 70
-	_skip.add_theme_font_override("font", load("res://assets/fonts/FiraSans-SemiBold.ttf"))
-	_skip.add_theme_font_size_override("font_size", 24)
+	_skip.add_theme_font_override("font", UITheme.font("caps"))
+	_skip.add_theme_font_size_override("font_size", 17)
 	_skip.add_theme_color_override("font_color", Color(0.95, 0.88, 0.72, 0.85))
 	_skip.pressed.connect(skip)
 	root.add_child(_skip)

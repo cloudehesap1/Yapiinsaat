@@ -19,16 +19,27 @@ static var _fonts := {}
 
 
 static func font(kind: String) -> Font:
+	# Başlıklar: Montserrat · Metin: Inter (ikisi de SIL OFL, Türkçe karakterler tam)
 	if _fonts.has(kind):
 		return _fonts[kind]
-	var path: String = {
-		"title": "res://assets/fonts/CrimsonText-Bold.ttf",
-		"title_semi": "res://assets/fonts/CrimsonText-SemiBold.ttf",
-		"body": "res://assets/fonts/FiraSans-Regular.ttf",
-		"semi": "res://assets/fonts/FiraSans-SemiBold.ttf",
-		"bold": "res://assets/fonts/FiraSans-Bold.ttf",
-	}.get(kind, "res://assets/fonts/FiraSans-Regular.ttf")
-	var f: Font = load(path)
+	var spec: Array = {
+		"display": ["Montserrat-ExtraBold.ttf", 6],
+		"caps": ["Montserrat-Bold.ttf", 2],
+		"title": ["Montserrat-Bold.ttf", 0],
+		"title_semi": ["Montserrat-SemiBold.ttf", 0],
+		"caption": ["Montserrat-Medium.ttf", 1],
+		"body": ["Inter-Regular.otf", 0],
+		"medium": ["Inter-Medium.otf", 0],
+		"semi": ["Inter-SemiBold.otf", 0],
+		"bold": ["Inter-Bold.otf", 0],
+	}.get(kind, ["Inter-Regular.otf", 0])
+	var base: FontFile = load("res://assets/fonts/" + str(spec[0]))
+	var f: Font = base
+	if int(spec[1]) != 0:
+		var fv := FontVariation.new()
+		fv.base_font = base
+		fv.spacing_glyph = int(spec[1])
+		f = fv
 	_fonts[kind] = f
 	return f
 
@@ -54,7 +65,7 @@ static func theme() -> Theme:
 		return _theme
 	var t := Theme.new()
 	t.default_font = font("body")
-	t.default_font_size = 22
+	t.default_font_size = 21
 	t.set_color("font_color", "Label", TEXT)
 	# Butonlar
 	t.set_stylebox("normal", "Button", box(Color(0.26, 0.18, 0.12, 0.95), LINE, 10, 1, 16))
@@ -63,7 +74,7 @@ static func theme() -> Theme:
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	t.set_stylebox("disabled", "Button", box(Color(0.17, 0.14, 0.12, 0.85), LINE_SOFT, 10, 1, 16))
 	t.set_font("font", "Button", font("semi"))
-	t.set_font_size("font_size", "Button", 22)
+	t.set_font_size("font_size", "Button", 20)
 	t.set_color("font_color", "Button", TEXT)
 	t.set_color("font_hover_color", "Button", Color(1, 0.96, 0.88))
 	t.set_color("font_pressed_color", "Button", GOLD)

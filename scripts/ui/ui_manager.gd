@@ -155,17 +155,17 @@ func _build_hud() -> void:
 	var mv := _vbox(mp, 0)
 	var mh := _hbox(mv, 10)
 	_money_box = UITheme.coin(mh, 30)
-	_money_lbl = UITheme.label(mh, "0", 30, UITheme.GOLD, "bold")
-	var unit := UITheme.label(mh, "akçe", 17, UITheme.TEXT_DIM, "semi")
+	_money_lbl = UITheme.label(mh, "0", 28, UITheme.GOLD, "title")
+	var unit := UITheme.label(mh, "AKÇE", 13, UITheme.TEXT_DIM, "caps")
 	unit.size_flags_vertical = Control.SIZE_SHRINK_END
-	_level_lbl = UITheme.label(mv, "", 15, UITheme.TEXT_DIM)
+	_level_lbl = UITheme.label(mv, "", 14, UITheme.TEXT_DIM, "medium")
 	# --- sol: görev kartı
 	var tp := _panel(_hud)
 	_anchor(tp, 0, 0, 16, 96, 380, 110)
 	var tv := _vbox(tp, 2)
-	_task_head = UITheme.label(tv, "GÖREV", 14, Color(0.9, 0.72, 0.45), "semi")
-	_task_title = UITheme.label(tv, "", 24, UITheme.TEXT, "title_semi")
-	_task_desc = UITheme.label(tv, "", 16, UITheme.TEXT_DIM)
+	_task_head = UITheme.label(tv, "GÖREV", 12, Color(0.9, 0.72, 0.45), "caps")
+	_task_title = UITheme.label(tv, "", 19, UITheme.TEXT, "title")
+	_task_desc = UITheme.label(tv, "", 15, UITheme.TEXT_DIM)
 	_task_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_task_desc.custom_minimum_size = Vector2(350, 0)
 	# --- üst orta: proje
@@ -173,15 +173,15 @@ func _build_hud() -> void:
 	_anchor(pp, 0.5, 0, -250, 12, 500, 84)
 	var pv := _vbox(pp, 4)
 	var ph := _hbox(pv, 8)
-	_proj_title = UITheme.label(ph, "", 22, UITheme.TEXT, "title_semi")
+	_proj_title = UITheme.label(ph, "", 18, UITheme.TEXT, "title")
 	_proj_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_proj_row = UITheme.label(ph, "", 16, UITheme.TEXT_DIM, "semi")
+	_proj_row = UITheme.label(ph, "", 12, UITheme.TEXT_DIM, "caps")
 	_proj_bar = ProgressBar.new()
 	_proj_bar.custom_minimum_size = Vector2(460, 10)
 	_proj_bar.show_percentage = false
 	_proj_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pv.add_child(_proj_bar)
-	_proj_info = UITheme.label(pv, "", 15, UITheme.TEXT_DIM)
+	_proj_info = UITheme.label(pv, "", 14, UITheme.TEXT_DIM)
 	# --- sağ üst: yetenekler + duraklat
 	_skills_btn = _touch_button("Yetenekler", Vector2(170, 56), 1, 0, Vector2(-262, 14), open_shop, 21, false)
 	_skills_dot = Panel.new()
@@ -197,7 +197,7 @@ func _build_hud() -> void:
 	# --- sağ: üretim durumu
 	var prp := _panel(_hud, Color(0.1, 0.075, 0.055, 0.7))
 	_anchor(prp, 1, 0, -352, 80, 336, 64)
-	_prod_lbl = UITheme.label(prp, "", 15, UITheme.TEXT_DIM)
+	_prod_lbl = UITheme.label(prp, "", 14, UITheme.TEXT_DIM, "medium")
 	# --- yakınlaştırma
 	_touch_button("+", Vector2(56, 56), 1, 0, Vector2(-72, 160), func(): player.zoom_camera(0.85), 30)
 	_touch_button("−", Vector2(56, 56), 1, 0, Vector2(-72, 224), func(): player.zoom_camera(1.18), 30)
@@ -217,7 +217,7 @@ func _build_hud() -> void:
 	var cp := _panel(_hud)
 	_anchor(cp, 0.5, 1, -180, -72, 360, 58)
 	var cv := _vbox(cp, 3)
-	_carry_lbl = UITheme.label(cv, "", 18, UITheme.TEXT, "semi")
+	_carry_lbl = UITheme.label(cv, "", 16, UITheme.TEXT, "semi")
 	_carry_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_carry_bar = ProgressBar.new()
 	_carry_bar.custom_minimum_size = Vector2(320, 6)
@@ -237,7 +237,7 @@ func _build_hud() -> void:
 	_hud.add_child(_joy_knob)
 	_reset_joystick()
 	# --- bildirim ve görev bandı
-	_toast_lbl = UITheme.label(_hud, "", 22, Color(1, 0.95, 0.8), "semi")
+	_toast_lbl = UITheme.label(_hud, "", 19, Color(1, 0.95, 0.8), "semi")
 	_anchor(_toast_lbl, 0.5, 0, -380, 214, 760, 40)
 	_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -247,7 +247,7 @@ func _build_hud() -> void:
 	_anchor(_banner, 0.5, 0, -260, 156, 520, 52)
 	_banner.visible = false
 	_hud.add_child(_banner)
-	_banner_lbl = UITheme.label(_banner, "", 20, UITheme.TEXT, "semi")
+	_banner_lbl = UITheme.label(_banner, "", 17, UITheme.TEXT, "title_semi")
 	_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
@@ -508,7 +508,7 @@ func _modal(title: String, w: float, h: float) -> Array:
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 12)
 	vb.add_child(hb)
-	var t := UITheme.label(hb, title, 34, UITheme.TEXT, "title")
+	var t := UITheme.label(hb, title, 26, UITheme.TEXT, "title")
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var close := func(): _close(pc)
 	UITheme.button(hb, "Kapat", close, Vector2(130, 52))
@@ -554,7 +554,7 @@ func _build_shop() -> void:
 	hb.add_child(mh)
 	hb.move_child(mh, 1)
 	UITheme.coin(mh, 28)
-	_shop_money = UITheme.label(mh, "", 24, UITheme.GOLD, "bold")
+	_shop_money = UITheme.label(mh, "", 21, UITheme.GOLD, "title")
 	var vb: VBoxContainer = r[1]
 	_shop_tabs = HBoxContainer.new()
 	_shop_tabs.add_theme_constant_override("separation", 10)
@@ -571,7 +571,7 @@ func _build_shop() -> void:
 	_shop_grid.add_theme_constant_override("separation", 16)
 	_shop_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(_shop_grid)
-	var hint := UITheme.label(vb, "Akçe: inşaatta yerine oturan her tuğla 1 akçe · proje bitince tamamlama bonusu", 16, UITheme.TEXT_DIM)
+	var hint := UITheme.label(vb, "Akçe: inşaatta yerine oturan her tuğla 1 akçe · proje bitince tamamlama bonusu", 14, UITheme.TEXT_DIM)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
@@ -616,7 +616,7 @@ func _refresh_shop() -> void:
 		if cost >= 0 and Game.money < cost:
 			icon.modulate = Color(0.8, 0.78, 0.76)
 		v.add_child(icon)
-		var nl := UITheme.label(v, nm, 26, UITheme.TEXT, "title")
+		var nl := UITheme.label(v, nm, 20, UITheme.TEXT, "title")
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var pc := CenterContainer.new()
 		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -626,17 +626,17 @@ func _refresh_shop() -> void:
 		ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pc.add_child(ph)
 		UITheme.pips(ph, lv, mx)
-		UITheme.label(ph, ("%d / %d" % [lv, mx]) if cost >= 0 else "En üst seviye", 15, UITheme.TEXT_DIM if cost >= 0 else UITheme.GOLD, "semi")
-		var d := UITheme.label(v, str(sd["desc"]), 16, UITheme.TEXT_DIM)
+		UITheme.label(ph, ("SV %d / %d" % [lv, mx]) if cost >= 0 else "EN ÜST SEVİYE", 12, UITheme.TEXT_DIM if cost >= 0 else UITheme.GOLD, "caps")
+		var d := UITheme.label(v, str(sd["desc"]), 15, UITheme.TEXT_DIM)
 		d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		d.custom_minimum_size = Vector2(270, 44)
 		d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var sp := Control.new()
 		sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		v.add_child(sp)
-		UITheme.label(v, "Şu an:  " + Game.skill_effect(id, lv), 17, UITheme.TEXT, "semi")
+		UITheme.label(v, "Şu an:  " + Game.skill_effect(id, lv), 15, UITheme.TEXT, "semi")
 		if cost >= 0:
-			UITheme.label(v, "Sonraki:  " + Game.skill_effect(id, lv + 1), 17, UITheme.OK, "semi")
+			UITheme.label(v, "Sonraki:  " + Game.skill_effect(id, lv + 1), 15, UITheme.OK, "semi")
 		var buy := func():
 			if Game.buy_skill(id):
 				show_toast("%s → seviye %d" % [nm, Game.skill(id)])
@@ -747,7 +747,7 @@ func _build_done() -> void:
 func show_completed(title: String, bonus: int, xp_gain: int, next_title: String, bricks := 0) -> void:
 	for c in _done_box.get_children():
 		c.queue_free()
-	UITheme.label(_done_box, title, 30, UITheme.GOLD, "title")
+	UITheme.label(_done_box, title, 24, UITheme.GOLD, "title")
 	var rows := [
 		["Yerleşen tuğlalardan kazanılan", "+%d akçe" % bricks],
 		["Tamamlama bonusu", "+%d akçe" % bonus],

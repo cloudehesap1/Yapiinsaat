@@ -497,7 +497,7 @@ func _build_reward_labels() -> void:
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		l.no_depth_test = true
 		l.visible = false
-		var f: Font = load("res://assets/fonts/FiraSans-Bold.ttf")
+		var f: Font = UITheme.font("title")
 		if f != null:
 			l.font = f
 		add_child(l)

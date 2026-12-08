@@ -21,7 +21,7 @@ const QUESTS := [
 	["İlk akçeni kazan", 3, 5],
 	["İlk geliştirmeni al", 5, 5],
 	["Duvara 10 kerpiç ör", 8, 8],
-	["Kovanı büyüt: Kuyu Çıkrığı ya da Toprak Düzeneği", 6, 8],
+	["Büyük Tekne al: bir karıştırmada 2 kalıplık çamur", 6, 8],
 	["Büyük Kalıplar al: kalıp başına 3 kerpiç", 10, 10],
 	["El arabası al", 10, 10],
 	["Duvara 40 kerpiç ör", 20, 15],
@@ -236,7 +236,7 @@ func desc() -> String:
 		11:
 			return "Yapım zincirini tekrarla, kerpiçleri eve taşı. (%d / 10)" % mini(int(Game.stats.get("bricks_placed", 0)), 10)
 		12:
-			return "Geliştir → Üretim: kova başına daha çok su ya da toprak."
+			return "Geliştir → Üretim → Büyük Tekne. Sonra kuyu ve toprak kovasını da büyüt."
 		13:
 			return "Geliştir → Üretim → Büyük Kalıplar."
 		14:
@@ -285,7 +285,7 @@ func target_node() -> Interactable:
 			if _carrying(BrickInventory.Kind.DRY) or p.cart != null:
 				return site.delivery if site != null else null
 			return _yard()
-		11, 15, 18:
+		10, 11, 12, 13, 14, 15, 16, 17, 18:
 			return _chain_target()
 	return null
 
@@ -349,7 +349,7 @@ func _done(s: int) -> bool:
 		11:
 			return placed >= 10
 		12:
-			return Game.skill("kuyu") > 0 or Game.skill("toprak") > 0
+			return Game.skill("tekne") > 0
 		13:
 			return Game.skill("coklu_kalip") > 0
 		14:

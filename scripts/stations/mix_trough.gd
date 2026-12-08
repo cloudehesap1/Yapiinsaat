@@ -285,14 +285,24 @@ func do_action(a: Actor, id: String) -> void:
 					water += k
 				else:
 					soil += k
-				a.inv.clear()
+				# tekneye sığmayan kısım kovada kalır (Büyük Tekne ile hepsi sığar)
+				if k >= a.inv.count:
+					a.inv.clear()
+				else:
+					a.inv.take(k)
+					a.inv.tray_tilt = 0.0
+					a.inv.mud_amount = 1.0
 				_ripple()
 				_refresh()
 			a.start_action("pour_mud", 0.62, commit, [[0.28, tilt]])
 		"add_straw":
 			var commit2 := func():
-				straw += mini(a.inv.count, cap() - straw)
-				a.inv.clear()
+				var ks := mini(a.inv.count, cap() - straw)
+				straw += ks
+				if ks >= a.inv.count:
+					a.inv.clear()
+				else:
+					a.inv.take(ks)
 				Sfx.play("straw", global_position, -4.0)
 				_refresh()
 			a.start_action("put_down", 0.42, commit2)

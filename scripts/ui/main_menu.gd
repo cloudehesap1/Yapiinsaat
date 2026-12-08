@@ -55,13 +55,14 @@ func _ready() -> void:
 	_col.position = Vector2(78, 56)
 	_col.add_theme_constant_override("separation", 12)
 	_root.add_child(_col)
-	if ResourceLoader.exists("res://assets/ui/logo.png"):
-		# oyun içinden alınmış görüntüyle yapılan logo
+	if ResourceLoader.exists("res://assets/ui/logo_full.png"):
+		# oyunun logosu
 		var lg := TextureRect.new()
-		lg.texture = load("res://assets/ui/logo.png")
+		lg.texture = load("res://assets/ui/logo_full.png")
 		lg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		lg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-		lg.custom_minimum_size = Vector2(600, 130)
+		lg.custom_minimum_size = Vector2(250, 250)
+		lg.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		lg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_col.add_child(lg)
 	else:

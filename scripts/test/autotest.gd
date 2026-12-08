@@ -419,7 +419,13 @@ func _phase1() -> void:
 	Game.tutorial_step = Game.TUTORIAL_DONE   # kalan testler görev ödüllerinden etkilenmesin
 	# --- Kilitli öğeler
 	_log("Kilitli: Su Dolabı (önce Kuyu Çıkrığı)", Game.skill_locked("oto_su") != "" and not Game.can_buy_skill("oto_su"), Game.skill_locked("oto_su"))
-	_log("Kilitli: Yük Arabası (önce El Arabası 5)", Game.skill_locked("yuk_arabasi") != "", Game.skill_locked("yuk_arabasi"))
+	_log("Kilitli: Toprak Kızağı (önce Toprak Düzeneği)", Game.skill_locked("oto_toprak") != "", Game.skill_locked("oto_toprak"))
+	var all3 := true
+	for sd in Game.SKILLS:
+		if int(sd["max"]) != 3 or (sd["costs"] as Array).size() != 3:
+			all3 = false
+	_log("Her geliştirme 3 seviye, gereksizler kaldırıldı", all3 and Game.skill_def("hizli_karistirma").is_empty() and Game.skill_def("yuk_arabasi").is_empty() and Game.SKILLS.size() == 18, "öğe=%d" % Game.SKILLS.size())
+	_log("Tekne bir kalıplık malzeme alır (Büyük Tekne olmadan)", Game.trough_cap() == 1, "")
 	# --- İşçiler (makinelerden önce: tüm işi işçiler yapar)
 	Game.add_money(5000)
 	var tasks := ["su", "toprak", "camur", "kalip", "kurutma"]
@@ -494,21 +500,20 @@ func _phase1() -> void:
 	var wpt0 := Game.water_per_trip()
 	var tcap0 := tr.cap()
 	var sp0 := p.max_speed(false, true)
-	for id in ["kuyu", "toprak", "tekne", "coklu_kalip", "verimli_uretim", "genis_kurutma", "kolay_toplama",
-			"hizli_kosu", "hizli_karistirma", "hizli_kaliplama", "camur_tasima", "guclu_kollar", "usta_elleri",
-			"hizli_kurutma", "otomasyon_verimi", "usta_insaatci", "usta_teknigi"]:
+	for id in ["kuyu", "toprak", "tekne", "coklu_kalip", "verimli_uretim", "genis_kurutma", "hizli_kurutma",
+			"hizli_kosu", "camur_tasima", "guclu_kollar", "usta_elleri", "usta_insaatci", "usta_teknigi"]:
 		var lv0 := Game.skill(id)
 		var okb := Game.buy_skill(id)
-		_log("Satın alındı: %s" % str(Game.skill_def(id)["name"]), okb and Game.skill(id) == lv0 + 1, "fiyat=%d" % int(Game.skill_def(id)["base"]))
-	Game.buy_skill("hizli_kaliplama")
-	Game.buy_skill("hizli_kaliplama")
+		_log("Satın alındı: %s" % str(Game.skill_def(id)["name"]), okb and Game.skill(id) == lv0 + 1, "fiyatlar=%s" % str(Game.skill_def(id)["costs"]))
+	Game.buy_skill("usta_elleri")
+	Game.buy_skill("usta_elleri")
 	await _frames(20)
-	_log("Güçlü Kollar: elde 10 → 12 kerpiç", cap0 == 10 and Game.carry_cap() == 12, "%d → %d" % [cap0, Game.carry_cap()])
+	_log("Güçlü Kollar: elde 10 → 13 kerpiç", cap0 == 10 and Game.carry_cap() == 13, "%d → %d" % [cap0, Game.carry_cap()])
 	_log("Kuyu Çıkrığı: kovada daha çok su", Game.water_per_trip() == wpt0 + 1 and well._built_lv == 1, "%d → %d" % [wpt0, Game.water_per_trip()])
 	_log("Karıştırma Teknesi: kapasite arttı, tekne büyüdü", tr.cap() > tcap0 and tr._built_lv == 1, "%d → %d" % [tcap0, tr.cap()])
 	_log("Toprak Düzeneği: yığın donatıldı", soil._built_lv == 1, "")
 	_log("Hızlı Koşu: yetenekle açılır, koşudan hızlı", Game.can_sprint() and p.max_speed(true, true) > sp0 * 1.2, "%.2f → %.2f" % [sp0, p.max_speed(true, true)])
-	_log("Hızlı Koşu fiyatları 6 · 20 · 40 · 70 · 110", (Game.skill_def("hizli_kosu")["costs"] as Array) == [6, 20, 40, 70, 110], "")
+	_log("Hızlı Koşu: 3 seviye, 6 · 25 · 55 akçe", (Game.skill_def("hizli_kosu")["costs"] as Array) == [6, 25, 55], "")
 	_log("Ekranda 'Koş' düğmesi yok", ui._sprint_btn == null, "")
 	var vis_molds := 0
 	for mm in world.get("molds"):
@@ -574,16 +579,16 @@ func _phase1() -> void:
 	_log("El arabası 15 kerpiç", Game.cart_cap() == 15 and cart.visible, "")
 	Game.buy_skill("el_arabasi")
 	await _frames(10)
-	_log("El arabası 2. seviye: 20 kerpiç, kasa büyüdü", Game.cart_cap() == 20 and cart._tier == 2, "")
+	_log("El arabası 2. seviye: 25 kerpiç, kasa büyüdü", Game.cart_cap() == 25 and cart._tier == 4, "")
 	await _walk_to(cart.global_position + Vector3(0, 0, 1.6), 0.6, 0.5)
 	await _do_interact(cart, [], "El arabasını tutar")
-	for i in range(20):
+	for i in range(25):
 		yard.slots[i] = {"s": DryingYard.Slot.DRY, "t": 99.0}
 		yard._refresh(i)
 	await _walk_to(yard.global_position + Vector3(0, 0, 1.3), 1.0, 0.5)
 	await _do_interact(yard, ["pick_up_brick"], "Arabaya yükler")
 	await _wait(1.6)
-	_log("Arabada 20 kerpiç", cart.load_count == 20, "yük=%d" % cart.load_count)
+	_log("Arabada 25 kerpiç", cart.load_count == 25, "yük=%d" % cart.load_count)
 	await _shot("cart")
 	var money_c := Game.money
 	var placed_c := site.placed
@@ -602,7 +607,7 @@ func _phase1() -> void:
 	for lv in range(4):
 		Game.buy_skill("silindir_hat")
 	await _frames(20)
-	_log("Silindirli hat 4. seviye: toplayıcı kol + uzun hat", auto.level == 4 and auto._collector != null and auto.path.size() >= 5, "")
+	_log("Silindirli hat 3. seviye: toplayıcı kol + uzun hat", auto.level == 3 and auto._collector != null and auto.path.size() >= 5, "")
 	await _walk_to(auto.platform.work_point(p.global_position) + Vector3(0, 0, 1.5), 1.0, 0.6, 40.0)
 	# kuru kerpiçler yürüyüşten sonra konur (kol onları yürürken bitirmesin)
 	for i in range(20, 30):

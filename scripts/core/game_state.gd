@@ -37,64 +37,53 @@ const PRICE_MULT := [1.0, 1.75, 2.75, 4.0, 5.5, 7.5]
 ## bir değeri değiştirir (aşağıdaki türetilmiş değerler) ve çoğu dünyada görünür değişir.
 ## req: [öğe, seviye] — kilitli öğeler de listede görünür.
 const SKILLS := [
-	# --- ÜRETİM EKİPMANLARI
-	{"id": "kuyu", "cat": "ÜRETİM", "name": "Kuyu Çıkrığı", "base": 15, "max": 3,
-		"desc": "Kuyuya çıkrık ve büyük kova: bir seferde daha çok su, daha hızlı çekiş."},
-	{"id": "toprak", "cat": "ÜRETİM", "name": "Toprak Düzeneği", "base": 15, "max": 3,
-		"desc": "Kürek rafı ve elek: bir seferde daha çok toprak, daha hızlı kazı."},
-	{"id": "tekne", "cat": "ÜRETİM", "name": "Karıştırma Teknesi", "base": 20, "max": 3,
-		"desc": "Daha büyük tekne, kucak dolusu saman: bir seferde daha çok çamur."},
-	{"id": "coklu_kalip", "cat": "ÜRETİM", "name": "Büyük Kalıplar", "base": 30, "max": 3,
-		"desc": "Her kalıp bir dolumda daha çok kerpiç üretir."},
-	{"id": "verimli_uretim", "cat": "ÜRETİM", "name": "Yeni Kalıp Tezgâhı", "base": 70, "max": 3,
-		"desc": "Üretim alanına yeni ahşap kalıp tezgâhı kurulur."},
-	{"id": "genis_kurutma", "cat": "ÜRETİM", "name": "Geniş Kurutma Alanı", "base": 40, "max": 4,
-		"desc": "Kurutma alanına yeni hasır sıraları eklenir."},
-	{"id": "kolay_toplama", "cat": "ÜRETİM", "name": "Kurutma Sepetleri", "base": 35, "max": 2,
-		"desc": "Kuruyan kerpiçler sepetlerle daha hızlı toplanır."},
+	# --- ÜRETİM: kova, tekne, kalıp, tezgâh, raf, kuruma
+	{"id": "kuyu", "cat": "ÜRETİM", "name": "Kuyu Çıkrığı", "max": 3, "costs": [6, 15, 30],
+		"desc": "Kuyuya çıkrık ve daha büyük kova: bir seferde daha çok su, daha hızlı çekiş."},
+	{"id": "toprak", "cat": "ÜRETİM", "name": "Toprak Düzeneği", "max": 3, "costs": [6, 15, 30],
+		"desc": "Kürek rafı ve elek: kovaya bir seferde daha çok toprak, daha hızlı kazı."},
+	{"id": "tekne", "cat": "ÜRETİM", "name": "Büyük Tekne", "max": 3, "costs": [8, 18, 35],
+		"desc": "Tekne büyür: bir karıştırmada daha çok kalıplık çamur. Saman da kucak kucak alınır."},
+	{"id": "coklu_kalip", "cat": "ÜRETİM", "name": "Büyük Kalıplar", "max": 3, "costs": [12, 28, 50],
+		"desc": "Her kalıp bir dolumda daha çok kerpiç çıkarır."},
+	{"id": "verimli_uretim", "cat": "ÜRETİM", "name": "Yeni Kalıp Tezgâhı", "max": 3, "costs": [15, 35, 60],
+		"desc": "Kurutma rafının yanına yeni bir kalıp tezgâhı kurulur."},
+	{"id": "genis_kurutma", "cat": "ÜRETİM", "name": "Geniş Kurutma Rafı", "max": 3, "costs": [8, 20, 40],
+		"desc": "Kurutma rafına yeni sıralar eklenir: aynı anda daha çok kerpiç kurur."},
+	{"id": "hizli_kurutma", "cat": "ÜRETİM", "name": "Güneşli Raflar", "max": 3, "costs": [10, 22, 40],
+		"desc": "Raflar güneşe çevrilir, altına hasır serilir: kerpiçler daha çabuk kurur."},
 	# --- OTOMASYON
-	{"id": "oto_su", "cat": "OTOMASYON", "name": "Su Dolabı", "base": 90, "max": 3, "req": ["kuyu", 1],
+	{"id": "oto_su", "cat": "OTOMASYON", "name": "Su Dolabı", "max": 3, "costs": [30, 55, 85], "req": ["kuyu", 1],
 		"desc": "Kuyudan tekneye dönen ahşap dolap ve oluk: su kendiliğinden gelir."},
-	{"id": "oto_toprak", "cat": "OTOMASYON", "name": "Toprak Kızağı", "base": 90, "max": 3, "req": ["toprak", 1],
+	{"id": "oto_toprak", "cat": "OTOMASYON", "name": "Toprak Kızağı", "max": 3, "costs": [30, 55, 85], "req": ["toprak", 1],
 		"desc": "Toprak yığınından tekneye çıkrıklı kızak: toprak kendiliğinden gelir."},
-	{"id": "oto_karistirici", "cat": "OTOMASYON", "name": "Karıştırma Değirmeni", "base": 130, "max": 3, "req": ["tekne", 1],
+	{"id": "oto_karistirici", "cat": "OTOMASYON", "name": "Karıştırma Değirmeni", "max": 3, "costs": [40, 70, 100], "req": ["tekne", 1],
 		"desc": "Teknedeki dönen kollu değirmen samanı ekler ve çamuru kendisi karıştırır."},
-	{"id": "silindir_hat", "cat": "OTOMASYON", "name": "Kütük Silindirli Hat", "base": 150, "max": 4,
-		"desc": "Dönen ahşap kütükler kerpiçleri evin yığınına taşır. Seviyeler: hız, kapasite, toplayıcı kol ve uzun hat."},
+	{"id": "silindir_hat", "cat": "OTOMASYON", "name": "Kütük Silindirli Hat", "max": 3, "costs": [50, 85, 130],
+		"desc": "Dönen kütükler kerpiçleri evin yığınına taşır. 2. seviye hız ve kapasite, 3. seviye toplayıcı kol."},
 	# --- TAŞIMA
-	{"id": "el_arabasi", "cat": "TAŞIMA", "name": "El Arabası", "base": 30, "max": 5,
-		"desc": "Ahşap el arabası. Her seviyede kasa büyür, daha çok kerpiç taşınır."},
-	{"id": "yuk_arabasi", "cat": "TAŞIMA", "name": "Dört Tekerli Yük Arabası", "base": 200, "max": 2, "req": ["el_arabasi", 5],
-		"desc": "Büyük, dayanıklı yük arabası: çok daha fazla kerpiç, daha hızlı yol."},
-	# --- YETENEKLER
-	{"id": "hizli_kosu", "cat": "YETENEKLER", "name": "Hızlı Koşu", "base": 6, "max": 5, "costs": [6, 20, 40, 70, 110],
-		"desc": "Joystick'i sonuna kadar it: usta hızlı koşar. Her seviye koşuyu biraz daha hızlandırır."},
-	{"id": "hizli_karistirma", "cat": "YETENEKLER", "name": "Güçlü Karıştırma", "base": 25, "max": 4,
-		"desc": "Çamur daha hızlı karıştırılır."},
-	{"id": "hizli_kaliplama", "cat": "YETENEKLER", "name": "Hızlı Kalıplama", "base": 20, "max": 5,
-		"desc": "Çamuru kalıba dökme ve bastırma hızlanır."},
-	{"id": "camur_tasima", "cat": "YETENEKLER", "name": "Çift Kova", "base": 40, "max": 2,
-		"desc": "Bir seferde daha çok çamur taşınır; tek seferde birden çok kalıp dolar."},
-	{"id": "guclu_kollar", "cat": "YETENEKLER", "name": "Güçlü Kollar", "base": 35, "max": 5,
+	{"id": "el_arabasi", "cat": "TAŞIMA", "name": "El Arabası", "max": 3, "costs": [12, 28, 50],
+		"desc": "Ahşap el arabası; her seviyede kasa büyür, son seviyede dört tekerli yük arabası olur."},
+	{"id": "guclu_kollar", "cat": "TAŞIMA", "name": "Güçlü Kollar", "max": 3, "costs": [8, 20, 35],
 		"desc": "Elde tek seferde daha çok kerpiç taşınır."},
-	{"id": "usta_elleri", "cat": "YETENEKLER", "name": "Çevik Eller", "base": 30, "max": 5,
-		"desc": "Kerpiç alma, toplama, bırakma ve kalıp kaldırma hızlanır."},
-	{"id": "hizli_kurutma", "cat": "YETENEKLER", "name": "Üretim Verimliliği", "base": 40, "max": 5,
-		"desc": "Kerpiçler güneşte daha çabuk kurur."},
-	{"id": "otomasyon_verimi", "cat": "YETENEKLER", "name": "Otomasyon Verimliliği", "base": 60, "max": 4,
-		"desc": "Bütün makineler ve silindirli hat daha hızlı çalışır."},
-	{"id": "usta_insaatci", "cat": "YETENEKLER", "name": "Usta İnşaatçı", "base": 50, "max": 5,
+	{"id": "camur_tasima", "cat": "TAŞIMA", "name": "Büyük Çamur Kovası", "max": 3, "costs": [10, 25, 45],
+		"desc": "Kova bir seferde daha çok kalıplık çamur alır; tek yürüyüşte birden çok kalıp dolar."},
+	# --- YETENEKLER
+	{"id": "hizli_kosu", "cat": "YETENEKLER", "name": "Hızlı Koşu", "max": 3, "costs": [6, 25, 55],
+		"desc": "Joystick'i sonuna kadar it: usta hızlı koşar. Her seviye biraz daha hızlandırır."},
+	{"id": "usta_elleri", "cat": "YETENEKLER", "name": "Çevik Eller", "max": 3, "costs": [12, 28, 50],
+		"desc": "Karıştırma, kalıplama, alma, toplama ve bırakma: bütün el işleri hızlanır."},
+	{"id": "usta_insaatci", "cat": "YETENEKLER", "name": "Usta İnşaatçı", "max": 3, "costs": [12, 28, 50],
 		"desc": "Teslim edilen kerpiçler duvara daha hızlı yerleşir."},
-	{"id": "usta_teknigi", "cat": "YETENEKLER", "name": "Usta Tekniği", "base": 150, "max": 4,
-		"desc": "Ev tamamlama bonusu ve kazanılan tecrübe artar."},
+	{"id": "usta_teknigi", "cat": "YETENEKLER", "name": "Usta Tekniği", "max": 3, "costs": [20, 40, 70],
+		"desc": "İnşaat evresi ve ev tamamlama ödülleri ile kazanılan tecrübe artar."},
 ]
 const CATEGORIES := ["ÜRETİM", "OTOMASYON", "TAŞIMA", "İŞÇİLER", "YETENEKLER"]
-const CART_CAPS := [0, 15, 20, 25, 30, 40]
-const BIG_CART_CAPS := [0, 60, 80]
+const CART_CAPS := [0, 15, 25, 40]
 
 ## İşçiler: tutma fiyatı (sıraya göre) ve geliştirme
 const MAX_WORKERS := 5
-const WORKER_COSTS := [100, 160, 240, 340, 460]
+const WORKER_COSTS := [35, 60, 90, 130, 180]
 const WORKER_UP_MAX := 3
 const WORKER_NAMES := ["Hasan", "Osman", "Yusuf", "Mehmed", "Ahmed"]
 
@@ -177,28 +166,28 @@ func skill_effect(id: String, lv: int) -> String:
 	match id:
 		"kuyu": return "Kovada %d ölçek su · çekiş %%%d" % [1 + lv, int(100 * (1.0 + 0.25 * lv))]
 		"toprak": return "Kovada %d ölçek toprak · kazı %%%d" % [1 + lv, int(100 * (1.0 + 0.25 * lv))]
-		"tekne": return "%d tutam saman · tekne %d ölçek" % [1 + lv, 3 + 2 * lv]
+		"tekne": return "Tekne %d kalıplık · %d tutam saman" % [1 + lv, 1 + lv]
 		"coklu_kalip": return "%d kerpiç / kalıp" % (2 + lv)
 		"verimli_uretim": return "%d kalıp tezgâhı" % (1 + lv)
 		"genis_kurutma": return "%d kurutma yeri" % (8 * (3 + lv))
-		"kolay_toplama": return "Toplama hızı %%%d" % int(100 * (1.0 + 0.4 * lv))
-		"oto_su": return "Su dolabı yok" if lv == 0 else "Her %.1f sn 1 su" % _auto_iv(lv)
-		"oto_toprak": return "Kızak yok" if lv == 0 else "Her %.1f sn 1 toprak" % _auto_iv(lv)
-		"oto_karistirici": return "Değirmen yok" if lv == 0 else "Her %.1f sn 1 çamur" % _mix_iv(lv)
-		"silindir_hat": return "Hat yok" if lv == 0 else ["", "Hat kuruldu", "Hız %175", "Kapasite ×2", "Toplayıcı kol + uzun hat"][lv]
-		"el_arabasi": return "El arabası yok" if lv == 0 else "Araba %d kerpiç" % CART_CAPS[lv]
-		"yuk_arabasi": return "Yok" if lv == 0 else "Yük arabası %d kerpiç" % BIG_CART_CAPS[lv]
-		"hizli_kosu": return "Hızlı koşu kapalı" if lv <= 0 else "Hızlı koşu %%%d" % int(100 * sprint_speed() / 3.2)
-		"hizli_karistirma": return "Karıştırma hızı %%%d" % int(100 * (1.0 + 0.2 * lv))
-		"hizli_kaliplama": return "Kalıplama hızı %%%d" % int(100 * (1.0 + 0.15 * lv))
-		"camur_tasima": return "%d kalıplık çamur" % (1 + lv)
-		"guclu_kollar": return "Elde %d kerpiç" % (10 + 2 * lv)
-		"usta_elleri": return "İş hızı %%%d" % int(100 * (1.0 + 0.12 * lv))
-		"hizli_kurutma": return "Kuruma %d sn" % int(round(24.0 * (1.0 - 0.13 * lv)))
-		"otomasyon_verimi": return "Makine hızı %%%d" % int(100 * (1.0 + 0.15 * lv))
-		"usta_insaatci": return "Yerleştirme hızı %%%d" % int(100 * (1.0 + 0.3 * lv))
-		"usta_teknigi": return "Bonus %%%d, TP %%%d" % [int(100 * (1.0 + 0.25 * lv)), int(100 * (1.0 + 0.2 * lv))]
+		"hizli_kurutma": return "Kuruma %d sn" % int(round(_dry(lv)))
+		"oto_su": return "Su dolabı yok" if lv == 0 else "Her %.0f sn 1 ölçek su" % _auto_iv(lv)
+		"oto_toprak": return "Kızak yok" if lv == 0 else "Her %.0f sn 1 ölçek toprak" % _auto_iv(lv)
+		"oto_karistirici": return "Değirmen yok" if lv == 0 else "Her %.1f sn 1 kalıplık çamur" % _mix_iv(lv)
+		"silindir_hat": return ["Hat yok", "Hat kuruldu", "Hız ve kapasite ×2", "Toplayıcı kol + uzun hat"][clampi(lv, 0, 3)]
+		"el_arabasi": return "El arabası yok" if lv == 0 else ("Yük arabası %d kerpiç" if lv >= 3 else "El arabası %d kerpiç") % CART_CAPS[clampi(lv, 0, 3)]
+		"guclu_kollar": return "Elde %d kerpiç" % _carry(lv)
+		"camur_tasima": return "Kovada %d kalıplık çamur" % (1 + lv)
+		"hizli_kosu": return "Hızlı koşu kapalı" if lv <= 0 else "Hızlı koşu %%%d" % int(100 * _sprint(lv) / 3.2)
+		"usta_elleri": return "El işleri %%%d" % int(100 * (1.0 + 0.2 * lv))
+		"usta_insaatci": return "Yerleştirme hızı %%%d" % int(100 * (1.0 + 0.35 * lv))
+		"usta_teknigi": return "Ödül %%%d · TP %%%d" % [int(100 * (1.0 + 0.25 * lv)), int(100 * (1.0 + 0.2 * lv))]
 	return ""
+
+
+func _dry(lv: int) -> float: return [24.0, 18.0, 13.0, 9.0][clampi(lv, 0, 3)]
+func _carry(lv: int) -> int: return [10, 13, 16, 20][clampi(lv, 0, 3)]
+func _sprint(lv: int) -> float: return 3.75 + 0.25 * lv
 
 
 func _auto_iv(lv: int) -> float:
@@ -210,38 +199,37 @@ func _mix_iv(lv: int) -> float:
 
 
 # --- türetilmiş değerler (oyun sistemleri bunları okur)
-func mold_fill_speed() -> float: return 1.0 + 0.15 * skill("hizli_kaliplama")
-func hands_speed() -> float: return 1.0 + 0.12 * skill("usta_elleri")
+func hands_speed() -> float: return 1.0 + 0.2 * skill("usta_elleri")
+func mold_fill_speed() -> float: return hands_speed()
 func mold_count() -> int: return 1 + skill("verimli_uretim")
 func cavities() -> int: return 2 + skill("coklu_kalip")
 func yard_rows() -> int: return 3 + skill("genis_kurutma")
-func dry_time() -> float: return 24.0 * (1.0 - 0.13 * skill("hizli_kurutma"))
-func carry_cap() -> int: return 10 + 2 * skill("guclu_kollar")
+func dry_time() -> float: return _dry(skill("hizli_kurutma"))
+func carry_cap() -> int: return _carry(skill("guclu_kollar"))
 func move_speed_mult() -> float: return 1.0 + 0.03 * skill("hizli_kosu")
 func can_sprint() -> bool: return skill("hizli_kosu") > 0
-## Hızlı koşu hızı (m/sn): ilk seviye 4.0, her seviye +0.15 (koşu 3.2)
-func sprint_speed() -> float: return 3.85 + 0.15 * skill("hizli_kosu")
+## Hızlı koşu hızı (m/sn): koşu 3.2; 1. seviye 4.0, 2. seviye 4.25, 3. seviye 4.5
+func sprint_speed() -> float: return _sprint(skill("hizli_kosu"))
 func has_cart() -> bool: return skill("el_arabasi") > 0
-func cart_tier() -> int: return 5 + skill("yuk_arabasi") if skill("yuk_arabasi") > 0 else skill("el_arabasi")
-func cart_cap() -> int:
-	if skill("yuk_arabasi") > 0:
-		return BIG_CART_CAPS[clampi(skill("yuk_arabasi"), 0, 2)]
-	return CART_CAPS[clampi(skill("el_arabasi"), 0, 5)]
-func cart_speed_mult() -> float: return 1.0 + 0.15 * skill("yuk_arabasi")
-func placement_interval() -> float: return 0.2 / (1.0 + 0.3 * skill("usta_insaatci"))
+## Arabanın görünümü (1–5 el arabası büyür, 6+ dört tekerli yük arabası)
+func cart_tier() -> int: return [0, 1, 4, 6][clampi(skill("el_arabasi"), 0, 3)]
+func cart_cap() -> int: return CART_CAPS[clampi(skill("el_arabasi"), 0, 3)]
+func cart_speed_mult() -> float: return 1.0 + 0.08 * skill("el_arabasi")
+func placement_interval() -> float: return 0.2 / (1.0 + 0.35 * skill("usta_insaatci"))
 func conveyor_level() -> int: return skill("silindir_hat")
 func bonus_mult() -> float: return 1.0 + 0.25 * skill("usta_teknigi")
 func xp_mult() -> float: return 1.0 + 0.2 * skill("usta_teknigi")
-## Tarif: 1 kova su + 1 kova toprak + 1 tutam saman = 1 kalıp çamur = 2 kerpiç.
-## Kuyu Çıkrığı / Toprak Düzeneği kovayı, Karıştırma Teknesi tutamı ve tekneyi büyütür.
+## Tarif: 1 kova su + 1 kova toprak + 1 tutam saman = 1 kalıplık çamur = 2 kerpiç.
+## Tekne yalnızca bir kalıplık malzeme alır; Büyük Tekne her seviyede bir kalıplık daha.
+## Kuyu Çıkrığı / Toprak Düzeneği kovayı büyütür (tekneye sığmayan kovada kalır).
 func water_per_trip() -> int: return 1 + skill("kuyu")
 func soil_per_trip() -> int: return 1 + skill("toprak")
 func straw_per_trip() -> int: return 1 + skill("tekne")
-func trough_cap() -> int: return 3 + 2 * skill("tekne")
-func mix_speed() -> float: return 1.0 + 0.2 * skill("hizli_karistirma") + 0.1 * skill("tekne")
+func trough_cap() -> int: return 1 + skill("tekne")
+func mix_speed() -> float: return hands_speed() + 0.1 * skill("tekne")
 func mud_carry() -> int: return 1 + skill("camur_tasima")
-func collect_speed() -> float: return 1.0 + 0.4 * skill("kolay_toplama")
-func auto_eff() -> float: return 1.0 + 0.15 * skill("otomasyon_verimi")
+func collect_speed() -> float: return 1.0
+func auto_eff() -> float: return 1.0
 func auto_water_interval() -> float: return _auto_iv(skill("oto_su"))
 func auto_soil_interval() -> float: return _auto_iv(skill("oto_toprak"))
 func auto_mix_interval() -> float: return _mix_iv(skill("oto_karistirici"))
@@ -276,7 +264,7 @@ func worker_up_cost(w: Dictionary, key: String) -> int:
 	var lv := int(w.get(key, 0))
 	if lv >= WORKER_UP_MAX:
 		return -1
-	return [40, 80, 140][lv]
+	return [15, 30, 50][lv]
 
 
 func hire_worker(model_id: String) -> bool:

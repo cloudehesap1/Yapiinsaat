@@ -73,11 +73,11 @@ func speed() -> float:
 
 
 func launch_interval() -> float:
-	return (1.0 if level < 3 else 0.5) / Game.auto_eff()
+	return (1.0 if level < 2 else 0.5) / Game.auto_eff()
 
 
 func max_in_flight() -> int:
-	return int(total_len / (0.9 if level < 3 else 0.55))
+	return int(total_len / (0.9 if level < 2 else 0.55))
 
 
 func pick_interval() -> float:
@@ -117,7 +117,7 @@ func _rebuild() -> void:
 	end = Vector3(end.x + 0.9, 0, end.z + 0.2)
 	var lane_x := PLATFORM_POS.x
 	var pts: Array[Vector3] = []
-	if level >= 4:
+	if level >= 3:
 		pts.append(COLLECTOR_POS)
 	pts.append(PLATFORM_POS + Vector3(0, 0, -0.9))
 	pts.append(Vector3(lane_x, 0, end.z + 1.6))
@@ -131,7 +131,7 @@ func _rebuild() -> void:
 		seg_len.append(l)
 		total_len += l
 		_build_segment(path[i], path[i + 1])
-	if level >= 4:
+	if level >= 3:
 		_build_collector(COLLECTOR_POS)
 	_roller_mat.set_shader_parameter("spin", -speed() / 0.07)
 	if not Sfx.muted:
@@ -197,7 +197,7 @@ func _process(delta: float) -> void:
 	status = ""
 	var room := site.remaining_need(0) - items.size()
 	# toplayıcı kol (seviye 4): kuruyan kerpiçleri kurutma alanından hatta koyar
-	if level >= 4 and _arm != null:
+	if level >= 3 and _arm != null:
 		_arm.rotation.y = sin(Time.get_ticks_msec() * 0.0015) * 0.55
 		_timer -= delta
 		if _timer <= 0.0:
@@ -255,7 +255,7 @@ func _spawn_item(d0: float) -> void:
 
 ## Sehpanın hat üzerindeki konumu (seviye 4'te hat toplayıcıdan başlar)
 func _platform_d() -> float:
-	return seg_len[0] if level >= 4 else 0.0
+	return seg_len[0] if level >= 3 else 0.0
 
 
 func _point_at(d: float) -> Vector3:

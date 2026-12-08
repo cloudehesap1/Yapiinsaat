@@ -471,12 +471,14 @@ func _process(delta: float) -> void:
 		_idle_t = 0.0
 	else:
 		_idle_t += delta
-	var show := tgt != Vector3.INF and (tut_active or _idle_t > 14.0)
+	# ok ve hedef işareti: görevler sürdükçe ve oyuncu iyice alışana kadar (ilk 150 kerpiç) hep görünür
+	var learning := int(Game.stats.get("bricks_placed", 0)) < 150
+	var show := tgt != Vector3.INF and (tut_active or learning or _idle_t > 14.0)
 	if show and not ui.is_modal_open():
 		var d := Vector2(player.global_position.x - tgt.x, player.global_position.z - tgt.z).length()
 		var arrived := d < 2.6 or (node != null and node.in_range(player.global_position))
 		guide_target = tgt if not arrived else Vector3.INF
-		_ring.visible = tut_active and not arrived
+		_ring.visible = (tut_active or learning) and not arrived
 		_ring.global_position = Vector3(tgt.x, 0.035, tgt.z)
 		_update_guide(delta, tgt, not arrived and not player.anim.is_busy())
 	else:

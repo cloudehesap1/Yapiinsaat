@@ -28,13 +28,13 @@ func _rebuild() -> void:
 	for c in _vis.get_children():
 		c.queue_free()
 	var lv := _built_lv
-	var stone := Vis.brick_material(false, 1.0, true)
+	var stone := Vis.field_stone_material()
 	var wood := Vis.wood_material(false)
 	var light := Vis.wood_material(true)
 	var band := Vis.mat(Color(0.26, 0.25, 0.24), 0.45, 0.6)
 	var ring_h := 0.8 + (0.2 if lv >= 3 else 0.0)
 	Vis.cyl(_vis, 0.9, 1.0, ring_h, Vector3(0, ring_h * 0.5, 0), stone, Vector3.ZERO, 18)
-	Vis.cyl(_vis, 0.96, 0.96, 0.08, Vector3(0, ring_h + 0.02, 0), Vis.mat(Color(0.55, 0.52, 0.48), 0.9), Vector3.ZERO, 18)
+	Vis.cyl(_vis, 0.96, 0.96, 0.08, Vector3(0, ring_h + 0.02, 0), Vis.mat(Color(0.4, 0.38, 0.35), 0.95), Vector3.ZERO, 18)
 	var wm := StandardMaterial3D.new()
 	wm.albedo_color = Color(0.12, 0.2, 0.24)
 	wm.roughness = 0.05

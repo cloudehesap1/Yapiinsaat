@@ -394,6 +394,11 @@ static func stone_wall_material() -> ShaderMaterial:
 	return _shader_mat("stone_wall", STONE_SHADER, {"noise_a": noise_tex(41, 0.05)})
 
 
+## Doğal, yıpranmış tarla taşı (kuyu vb.)
+static func field_stone_material() -> ShaderMaterial:
+	return _shader_mat("stone_field", STONE_SHADER, {"noise_a": noise_tex(43, 0.05), "c1": Color(0.47, 0.44, 0.39), "c2": Color(0.34, 0.32, 0.29)})
+
+
 static func ground_material() -> ShaderMaterial:
 	return _shader_mat("ground", GROUND_SHADER, {"noise_a": noise_tex(1, 0.01, 512), "noise_b": noise_tex(2, 0.04, 256)})
 

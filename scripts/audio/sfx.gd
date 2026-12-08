@@ -110,7 +110,7 @@ func _make(seconds: float, gen: Callable, loop := false) -> AudioStreamWAV:
 	if loop:
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		w.loop_begin = 0
-		w.loop_end = n
+		w.loop_end = maxi(1, n - 4)
 	return w
 
 

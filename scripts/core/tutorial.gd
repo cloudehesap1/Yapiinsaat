@@ -1,20 +1,35 @@
 class_name Tutorial
 extends Node
-## Kısa eğitim: 7 adım. Oyuncunun hareketini kısıtlamaz; her adım oyun durumundan
-## izlenir (ileri atlanırsa sonraki adımlar da kendiliğinden geçer). Her adımda yalnızca
-## gerekli tek bilgi gösterilir; hedef yerdeki ok ve ekrandaki işaretle gösterilir.
+## Görev zinciri. Usta Seviyesi 3'e kadar oyuncuya sırayla öğretir: önce kerpiç
+## yapımının her adımı (1 kova su + 1 kova toprak + bir tutam saman → bir kalıp çamur
+## → 2 kerpiç), sonra geliştirmeler, el arabası, işçiler. Her görev oyun durumundan
+## izlenir (ileri atlanırsa kendiliğinden geçer) ve bir kez ödül verir.
 
 signal step_completed(step: int, title: String)
 
-const TITLES := [
-	"Kovayı al",
-	"Kuyudan su çek",
-	"Çamur hazırla",
-	"Kerpiç üret",
-	"Kerpiçleri kurut",
-	"Kerpiçleri eve taşı",
-	"Yerleştir ve akçe kazan",
+## [başlık, akçe ödülü, TP ödülü]
+const QUESTS := [
+	["Kuyudan bir kova su çek", 0, 2],
+	["Suyu karıştırma teknesine dök", 0, 2],
+	["Bir kova toprak getir", 0, 2],
+	["Bir tutam saman ekle", 0, 2],
+	["Çamuru karıştır", 0, 3],
+	["Çamuru kalıba dök", 0, 3],
+	["Kerpiçleri kurumaya diz", 0, 3],
+	["Kuru kerpiçleri eve taşı", 0, 3],
+	["İlk akçeni kazan", 3, 5],
+	["İlk geliştirmeni al", 5, 5],
+	["Duvara 10 kerpiç ör", 8, 8],
+	["Kovanı büyüt: Kuyu Çıkrığı ya da Toprak Düzeneği", 6, 8],
+	["Büyük Kalıplar al: kalıp başına 3 kerpiç", 10, 10],
+	["El arabası al", 10, 10],
+	["Duvara 40 kerpiç ör", 20, 15],
+	["İlk işçini tut", 15, 15],
+	["İşçine bir görev ver", 10, 10],
+	["Usta Seviyesi 3'e ulaş", 30, 0],
 ]
+## Eski arayüz kodu için (görev sayısı)
+const TITLES := QUESTS
 
 var world: Node
 var _started := false
@@ -38,10 +53,31 @@ func step() -> int:
 	return Game.tutorial_step
 
 
+func count() -> int:
+	return QUESTS.size()
+
+
 func title() -> String:
 	if not active():
 		return ""
-	return TITLES[Game.tutorial_step]
+	return str(QUESTS[Game.tutorial_step][0])
+
+
+func reward_text() -> String:
+	if not active():
+		return ""
+	var q: Array = QUESTS[Game.tutorial_step]
+	var parts: Array[String] = []
+	if int(q[1]) > 0:
+		parts.append("+%d akçe" % int(q[1]))
+	if int(q[2]) > 0:
+		parts.append("+%d TP" % int(q[2]))
+	return "  ·  ".join(parts)
+
+
+## Görev geliştirme ekranında mı yapılır (arayüz "Geliştir" düğmesini parlatır)
+func wants_shop() -> bool:
+	return active() and Game.tutorial_step in [9, 11, 12, 13, 15, 16]
 
 
 func notify_skills_opened() -> void:
@@ -72,36 +108,43 @@ func _trough() -> MixTrough:
 	return world.get("mud_pit")
 
 
-func _mud_stage_target() -> Interactable:
+func _carrying(k: int) -> bool:
+	return _p().inv.kind == k
+
+
+## Yapım zincirinde sıradaki istasyon (görev ilerledikten sonra da kullanılır)
+func _chain_target() -> Interactable:
 	var p := _p()
 	var tr := _trough()
-	var k := p.inv.kind
-	if k == BrickInventory.Kind.SOIL or k == BrickInventory.Kind.WATER or k == BrickInventory.Kind.STRAW:
-		return tr
+	var site := _site()
+	if p.cart != null:
+		return site.delivery if p.cart.load_count > 0 and site != null else _yard()
+	match p.inv.kind:
+		BrickInventory.Kind.WATER, BrickInventory.Kind.SOIL, BrickInventory.Kind.STRAW:
+			return tr
+		BrickInventory.Kind.MUD:
+			return _mold_state_any([MoldStation.S.EMPTY])
+		BrickInventory.Kind.WET:
+			return _yard()
+		BrickInventory.Kind.DRY:
+			return site.delivery if site != null else null
+	var m := _mold_state_any([MoldStation.S.POURED, MoldStation.S.FILLED, MoldStation.S.DEMOLDED])
+	if m != null:
+		return m
+	if _yard().dry_count() > 0:
+		return _yard()
 	if tr.mud > 0 or tr.can_mix():
 		return tr
+	if tr.water <= 0:
+		return world.get("well")
 	if tr.soil <= 0:
 		return world.get("soil_pile")
 	if tr.straw <= 0:
 		return world.get("straw_pile")
-	if tr.water <= 0:
-		return world.get("well")
 	return tr
 
 
-func _brick_stage_target() -> Interactable:
-	var p := _p()
-	if p.inv.kind == BrickInventory.Kind.MUD:
-		return _mold_state_any([MoldStation.S.EMPTY])
-	if p.inv.kind == BrickInventory.Kind.WET:
-		return _yard()
-	var m := _mold_state_any([MoldStation.S.POURED, MoldStation.S.FILLED, MoldStation.S.DEMOLDED])
-	if m != null:
-		return m
-	return _trough()
-
-
-## Kart üzerindeki tek satırlık yönlendirme
+## Görev kartındaki tek satırlık yönlendirme
 func desc() -> String:
 	if not active():
 		return ""
@@ -109,48 +152,56 @@ func desc() -> String:
 	var tr := _trough()
 	match Game.tutorial_step:
 		0:
-			return "Kuyunun yanında yerde duran kovayı al."
+			return "Kuyuya git ve ‘Su Çek’e dokun."
 		1:
-			if p.inv.kind == BrickInventory.Kind.WATER:
-				return "Suyu karıştırma teknesine dök."
-			return "Kuyuya git ve ‘Su Çek’e bas."
+			return "Kovadaki suyu tekneye dök."
 		2:
-			var n := _mud_stage_target()
-			if n == tr and tr.can_mix():
-				return "Tekne hazır: ‘Karıştır’a bas."
-			if n == tr:
-				return "Taşıdığını tekneye ekle."
-			if n == world.get("soil_pile"):
-				return "Toprak yığınından kovayla toprak al."
-			if n == world.get("straw_pile"):
-				return "Saman al ve tekneye ekle."
-			return "Kuyudan biraz daha su çek."
+			return "Kovayı toprağa döktür." if _carrying(BrickInventory.Kind.SOIL) else "Toprak yığınından kovayla toprak al."
 		3:
-			if p.inv.kind == BrickInventory.Kind.MUD:
-				return "Çamuru boş kalıba dök."
-			var m := _mold_state_any([MoldStation.S.POURED, MoldStation.S.FILLED])
-			if m != null:
-				return "Kalıbı doldur ve kaldır."
-			return "Tekneden kovayla çamur al."
+			return "Samanı tekneye ekle." if _carrying(BrickInventory.Kind.STRAW) else "Saman yığınından bir tutam al."
 		4:
-			if p.inv.kind == BrickInventory.Kind.WET:
-				return "Yaş kerpiçleri kurutma alanına diz."
-			if _mold_state_any([MoldStation.S.DEMOLDED]) != null:
-				return "Kalıptaki yaş kerpiçleri al."
-			if _yard().dry_count() > 0:
-				return "Kuruyan kerpiçleri topla."
-			var nd := _yard().next_dry_in()
-			if nd < INF:
-				return "Kerpiçler kuruyor (%d sn). Bu arada yeni çamur hazırlayabilirsin." % int(ceil(nd))
-			return "Kerpiçleri kurutma alanından topla."
+			return "1 su + 1 toprak + 1 saman = bir kalıp çamur. ‘Karıştır’a dokun."
 		5:
-			return "Kuru kerpiçleri evin önündeki teslim alanına götür."
+			if _carrying(BrickInventory.Kind.MUD):
+				return "Çamuru boş kalıba dök."
+			return "Tekneden kovayla çamur al."
 		6:
-			return "‘Teslim Et’e bas: her yerleşen kerpiç 1 akçe."
+			if _carrying(BrickInventory.Kind.WET):
+				return "Yaş kerpiçleri kurutma rafına diz."
+			if _mold_state_any([MoldStation.S.POURED, MoldStation.S.FILLED]) != null:
+				return "Kalıbı doldur ve kaldır: 2 kerpiç çıkar."
+			return "Kalıptaki yaş kerpiçleri al."
+		7:
+			if _carrying(BrickInventory.Kind.DRY):
+				return "Evin önündeki teslim alanına götür."
+			var nd := _yard().next_dry_in()
+			if _yard().dry_count() <= 0 and nd < INF:
+				return "Kerpiçler kuruyor (%d sn). Bu arada yeni çamur hazırla." % int(ceil(nd))
+			return "Kuruyan kerpiçleri raftan topla."
+		8:
+			return "‘Teslim Et’e dokun: duvara oturan her kerpiç 1 akçe."
+		9:
+			return "Sağ üstteki ‘Geliştir’e dokun ve bir geliştirme al."
+		10:
+			return "Yapım zincirini tekrarla, kerpiçleri eve taşı. (%d / 10)" % mini(int(Game.stats.get("bricks_placed", 0)), 10)
+		11:
+			return "Geliştir → Üretim: kova başına daha çok su ya da toprak."
+		12:
+			return "Geliştir → Üretim → Büyük Kalıplar."
+		13:
+			return "Geliştir → Taşıma → El Arabası: tek seferde çok kerpiç."
+		14:
+			return "Duvarları yükselt. (%d / 40)" % mini(int(Game.stats.get("bricks_placed", 0)), 40)
+		15:
+			return "Geliştir → İşçiler: bir yardımcı tut."
+		16:
+			return "Geliştir → İşçiler: ‹ › ile görev seç (su, toprak, kalıp…)."
+		17:
+			return "Çalışmaya devam et: her iş tecrübe (TP) kazandırır."
 	return ""
 
 
-## Okun ve baloncuğun ilgilendiği istasyon
+## Okun ve hedef halkasının gösterdiği istasyon (geliştirme görevlerinde yok)
 func target_node() -> Interactable:
 	if not active():
 		return null
@@ -158,28 +209,35 @@ func target_node() -> Interactable:
 	var site := _site()
 	match Game.tutorial_step:
 		0:
-			return world.get("bucket_hook")
+			return _trough() if _carrying(BrickInventory.Kind.WATER) else world.get("well")
 		1:
-			if p.inv.kind == BrickInventory.Kind.WATER:
-				return _trough()
-			return world.get("well")
+			return _trough() if _carrying(BrickInventory.Kind.WATER) else world.get("well")
 		2:
-			return _mud_stage_target()
+			return _trough() if _carrying(BrickInventory.Kind.SOIL) else world.get("soil_pile")
 		3:
-			return _brick_stage_target()
+			return _trough() if _carrying(BrickInventory.Kind.STRAW) else world.get("straw_pile")
 		4:
-			if p.inv.kind == BrickInventory.Kind.WET:
+			return _trough()
+		5:
+			if _carrying(BrickInventory.Kind.MUD):
+				return _mold_state_any([MoldStation.S.EMPTY])
+			var m0 := _mold_state_any([MoldStation.S.POURED, MoldStation.S.FILLED])
+			return m0 if m0 != null else _trough()
+		6:
+			if _carrying(BrickInventory.Kind.WET):
 				return _yard()
-			var m := _mold_state_any([MoldStation.S.DEMOLDED])
-			if m != null:
-				return m
+			var m := _mold_state_any([MoldStation.S.POURED, MoldStation.S.FILLED, MoldStation.S.DEMOLDED])
+			return m if m != null else _yard()
+		7, 8:
+			if _carrying(BrickInventory.Kind.DRY) or p.cart != null:
+				return site.delivery if site != null else null
 			return _yard()
-		5, 6:
-			return site.delivery if site != null else null
+		10, 14, 17:
+			return _chain_target()
 	return null
 
 
-## Baloncuk: ustanın kısa söylemi (birkaç kelime) — arayüz yalnızca kısa süre gösterir
+## Kısa yönlendirme (ekranın üstünde birkaç saniye görünür)
 func bubble() -> String:
 	if not active():
 		return ""
@@ -187,32 +245,6 @@ func bubble() -> String:
 	var node := target_node()
 	if node != null and p.current_target == node and p.current_action.get("enabled", false) and not p.anim.is_busy():
 		return str(p.current_action.get("label", ""))
-	if p.anim.is_busy():
-		return ""
-	match Game.tutorial_step:
-		0:
-			return "Önce kovamı alayım"
-		1:
-			return "Tekneye su lazım" if p.inv.kind != BrickInventory.Kind.WATER else "Suyu tekneye dökeyim"
-		2:
-			var n := _mud_stage_target()
-			if n == world.get("soil_pile"):
-				return "Biraz toprak"
-			if n == world.get("straw_pile"):
-				return "Saman da gerek"
-			if n == world.get("well"):
-				return "Su azaldı"
-			return "Karıştırma zamanı"
-		3:
-			return "Kalıba dökelim"
-		4:
-			if _yard().dry_count() > 0:
-				return "Kurumuşlar!"
-			return "Güneşte kurusun"
-		5:
-			return "Eve taşıyalım"
-		6:
-			return "İlk kerpiçler!"
 	return ""
 
 
@@ -227,27 +259,56 @@ func _done(s: int) -> bool:
 	var yard := _yard()
 	var tr := _trough()
 	var k := p.inv.kind
-	var placed := site.placed if site != null else 0
+	var placed := int(Game.stats.get("bricks_placed", 0))
 	var delivered := (site.delivered[0] + site.delivered[1]) if site != null else 0
 	var yard_n := yard.count_state(DryingYard.Slot.DRYING) + yard.count_state(DryingYard.Slot.DRY) + yard.count_state(DryingYard.Slot.RESERVED)
 	var molds_busy := _mold_state_any([MoldStation.S.POURED, MoldStation.S.FILLED, MoldStation.S.DEMOLDED]) != null
-	var later := molds_busy or yard_n > 0 or placed > 0 or k == BrickInventory.Kind.WET or k == BrickInventory.Kind.DRY
+	var bricks_later := molds_busy or yard_n > 0 or placed > 0 or delivered > 0 or k == BrickInventory.Kind.WET or k == BrickInventory.Kind.DRY
+	var mud_later := tr.mud > 0 or k == BrickInventory.Kind.MUD or bricks_later
+	var any_skill := 0
+	for sd in Game.SKILLS:
+		any_skill += Game.skill(sd["id"])
 	match s:
 		0:
-			return Game.has_bucket
+			return k == BrickInventory.Kind.WATER or tr.water > 0 or mud_later
 		1:
-			return tr.water > 0 or tr.mud > 0 or k == BrickInventory.Kind.MUD or later
+			return tr.water > 0 or mud_later
 		2:
-			return tr.mud > 0 or k == BrickInventory.Kind.MUD or later
+			return tr.soil > 0 or mud_later
 		3:
-			return _mold_state_any([MoldStation.S.DEMOLDED]) != null or k == BrickInventory.Kind.WET or yard_n > 0 or placed > 0
+			return tr.straw > 0 or mud_later
 		4:
-			return k == BrickInventory.Kind.DRY or (p.cart != null and p.cart.load_count > 0) or delivered > 0
+			return mud_later
 		5:
-			return (site != null and site.delivery.in_range(p.global_position)) or delivered > 0
+			return bricks_later
 		6:
-			return Game.money >= 1 and _t > 2.0
-	return false
+			return yard_n > 0 or k == BrickInventory.Kind.DRY or delivered > 0 or placed > 0
+		7:
+			return delivered > 0 or placed > 0
+		8:
+			return Game.money >= 1 or placed > 0
+		9:
+			return any_skill > 0
+		10:
+			return placed >= 10
+		11:
+			return Game.skill("kuyu") > 0 or Game.skill("toprak") > 0
+		12:
+			return Game.skill("coklu_kalip") > 0
+		13:
+			return Game.skill("el_arabasi") > 0
+		14:
+			return placed >= 40
+		15:
+			return Game.workers.size() > 0
+		16:
+			for w in Game.workers:
+				if str((w as Dictionary).get("task", "")) != "":
+					return true
+			return false
+		17:
+			return Game.level() >= 3
+	return true
 
 
 func _process(delta: float) -> void:
@@ -255,18 +316,20 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	var s := Game.tutorial_step
-	if s == 6 and Game.money < 1:
-		_t = 0.0
-	if _done(s):
-		var t: String = TITLES[s]
+	if _t > 0.6 and _done(s):
+		var q: Array = QUESTS[s]
 		Game.tutorial_step += 1
 		_t = 0.0
-		step_completed.emit(s, t)
+		if int(q[1]) > 0:
+			Game.add_money(int(q[1]))
+		if int(q[2]) > 0:
+			Game.add_xp(int(q[2]))
+		step_completed.emit(s, str(q[0]))
 		Sfx.play("task", null, -4.0, 0.0)
 		if active():
 			_guide()
 		else:
-			Game.toast.emit("İlk adımlar tamam — şimdi evi bitir, usta!")
+			Game.toast.emit("Tüm görevler tamam — artık gerçek bir kerpiç ustasısın!")
 		Game.save_game()
 	# Yanlış yöne uzun süre gidilirse yardım
 	_help_t += delta
@@ -280,5 +343,5 @@ func _process(delta: float) -> void:
 
 func _guide() -> void:
 	var tg := target()
-	if tg != Vector3.INF:
+	if tg != Vector3.INF and Game.tutorial_step <= 8:
 		_p().guide_camera(tg)

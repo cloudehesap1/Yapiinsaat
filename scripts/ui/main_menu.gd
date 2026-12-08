@@ -129,7 +129,7 @@ func _refresh_progress() -> void:
 	var site: ConstructionSite = world.call("active_site")
 	if not Game.loaded_from_save:
 		UITheme.label(_progress, "Henüz başlanmadı", 20, UITheme.TEXT, "title")
-		var l0 := UITheme.label(_progress, "Kovanı al, su çek, toprak ve samanla çamur hazırla; kerpiç dök, kurut ve kendi evini ör.", 17, UITheme.TEXT_DIM)
+		var l0 := UITheme.label(_progress, "Kuyudan su çek, toprak ve samanla çamur karıştır; kalıpla, kurut ve kendi evini ör.", 17, UITheme.TEXT_DIM)
 		l0.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l0.custom_minimum_size = Vector2(360, 0)
 		return

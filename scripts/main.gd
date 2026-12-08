@@ -17,7 +17,6 @@ var stone_pile: MudPit
 var well: Well
 var soil_pile: ResourcePile
 var straw_pile: ResourcePile
-var bucket_hook: BucketHook
 var machines: AutoMachines
 var workers: Array = []
 var _ready_done := false
@@ -86,7 +85,6 @@ func _ready() -> void:
 	_apply_upgrades()
 	_sync_workers(wdata.get("workers", []))
 	_ready_done = true
-	bucket_hook.refresh()
 	Game.upgrades_changed.connect(_apply_upgrades)
 	Game.project_completed.connect(_on_project_completed)
 	Game.brick_rewarded.connect(_on_brick_rewarded)
@@ -133,10 +131,6 @@ func _build_stations() -> void:
 	straw_pile.name = "StrawPile"
 	straw_pile.position = Vector3(-11.6, 0, 7.6)
 	add_child(straw_pile)
-	bucket_hook = BucketHook.new()
-	bucket_hook.name = "BucketHook"
-	bucket_hook.position = Vector3(-12.9, 0, 3.7)
-	add_child(bucket_hook)
 	stone_pile = MudPit.new()
 	stone_pile.stone = true
 	stone_pile.name = "StonePile"
@@ -408,10 +402,7 @@ func _compute_objective() -> void:
 				var pm := _first_mold(MoldStation.S.POURED)
 				var fm := _first_mold(MoldStation.S.FILLED)
 				var dm := _first_mold(MoldStation.S.DEMOLDED)
-				if not Game.has_bucket:
-					t = "Kuyunun yanındaki kovayı al"
-					target = bucket_hook.global_position
-				elif pm != Vector3.INF:
+				if pm != Vector3.INF:
 					t = "Kalıbı doldur: çamuru bastırıp düzle"
 					target = pm
 				elif fm != Vector3.INF:

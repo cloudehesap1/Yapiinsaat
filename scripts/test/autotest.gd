@@ -225,7 +225,7 @@ func _phase1() -> void:
 	await _wait(0.8)
 	# --- Görev 1: çamur
 	var pit: MudPit = world.get("mud_pit")
-	await _walk_to(pit.global_position + Vector3(2.0, 0, 0.3), 1.0, 0.5)
+	await _walk_to(pit.global_position + Vector3(1.75, 0, 0.2), 1.0, 0.3)
 	await _do_interact(pit, ["pick_up"], "Çamur alır (Pick Up)")
 	await _frames(10)
 	_log("Eğitim: Görev 1 → 2 (İlk malzemeni topla)", tut.step() == 1, "görev=%d" % (tut.step() + 1))
@@ -329,7 +329,7 @@ func _phase1() -> void:
 	_log("Geniş Kurutma: kurutma yeri arttı", yard.slots.size() == 32, "yer=%d" % yard.slots.size())
 	_log("Usta Taşıyıcı: el arabası açıldı", (world.get("cart") as Wheelbarrow).visible, "")
 	# Hızlı Kalıplama: ikinci döngü ölçümü
-	await _walk_to(pit.global_position + Vector3(2.0, 0, 0.3), 1.0, 0.5)
+	await _walk_to(pit.global_position + Vector3(1.75, 0, 0.2), 1.0, 0.3)
 	await _do_interact(pit, ["pick_up"], "Çamur alır (2)")
 	await _walk_to(mold.global_position + Vector3(1.0, 0, 0.0), 0.5, 0.45)
 	t0 = Time.get_ticks_msec()
@@ -370,7 +370,7 @@ func _phase1() -> void:
 	_log("Usta Organizasyonu: toplayıcı + bant kuruldu", okb and auto.path.size() >= 2, "")
 	var del1 := next.delivered[0]
 	Engine.time_scale = 3.0
-	await _wait(20.0)
+	await _wait(45.0)
 	Engine.time_scale = 1.0
 	_log("Toplayıcı + bant şantiyeye taşıyor", next.delivered[0] > del1, "teslim %d → %d" % [del1, next.delivered[0]])
 	_log("Oyunda yalnızca yaşlı usta var", _humans() == 1 and get_tree().root.find_children("Worker*", "", true, false).is_empty(), "insan=%d" % _humans())

@@ -9,7 +9,7 @@ var _body: StaticBody3D
 
 
 func _ready() -> void:
-	radius = 2.3
+	radius = 2.55
 	title = "Taş Yığını" if stone else "Çamur Haznesi"
 	if stone:
 		_build_stone()

@@ -196,11 +196,11 @@ func _build_hud() -> void:
 	_pause_btn = _touch_button("II", Vector2(64, 56), 1, 0, Vector2(-82, 14), open_pause, 22, false)
 	# --- sağ: üretim durumu
 	var prp := _panel(_hud, Color(0.1, 0.075, 0.055, 0.7))
-	_anchor(prp, 1, 0, -262, 80, 246, 64)
+	_anchor(prp, 1, 0, -352, 80, 336, 64)
 	_prod_lbl = UITheme.label(prp, "", 15, UITheme.TEXT_DIM)
 	# --- yakınlaştırma
-	_touch_button("+", Vector2(56, 56), 1, 0, Vector2(-72, 156), func(): player.zoom_camera(0.85), 30)
-	_touch_button("−", Vector2(56, 56), 1, 0, Vector2(-72, 220), func(): player.zoom_camera(1.18), 30)
+	_touch_button("+", Vector2(56, 56), 1, 0, Vector2(-72, 160), func(): player.zoom_camera(0.85), 30)
+	_touch_button("−", Vector2(56, 56), 1, 0, Vector2(-72, 224), func(): player.zoom_camera(1.18), 30)
 	# --- sağ alt: etkileşim / bırak / koş
 	_action_btn = _touch_button("", Vector2(196, 196), 1, 1, Vector2(-226, -226), _on_action, 24)
 	_action_lbl = _action_btn.get_meta("label")

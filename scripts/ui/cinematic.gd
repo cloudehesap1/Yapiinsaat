@@ -26,6 +26,7 @@ func _ready() -> void:
 	layer = 20
 	cam = Camera3D.new()
 	cam.fov = 48.0
+	cam.cull_mask = 1
 	world.add_child(cam)
 	cam.make_current()
 	var root := Control.new()

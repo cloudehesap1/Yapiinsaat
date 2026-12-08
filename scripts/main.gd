@@ -404,6 +404,7 @@ func open_menu() -> void:
 	if menu_cam == null:
 		menu_cam = Camera3D.new()
 		menu_cam.fov = 50.0
+		menu_cam.cull_mask = 1
 		add_child(menu_cam)
 	menu_cam.make_current()
 	ui.set_hud_visible(false)

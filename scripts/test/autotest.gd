@@ -589,11 +589,12 @@ func _phase1() -> void:
 		Game.buy_skill("silindir_hat")
 	await _frames(20)
 	_log("Silindirli hat 4. seviye: toplayıcı kol + uzun hat", auto.level == 4 and auto._collector != null and auto.path.size() >= 5, "")
+	await _walk_to(auto.platform.work_point(p.global_position) + Vector3(0, 0, 1.5), 1.0, 0.6, 40.0)
+	# kuru kerpiçler yürüyüşten sonra konur (kol onları yürürken bitirmesin)
 	for i in range(20, 30):
 		yard.slots[i] = {"s": DryingYard.Slot.DRY, "t": 99.0}
 		yard._refresh(i)
 	var del1 := site.delivered[0]
-	await _walk_to(auto.platform.work_point(p.global_position) + Vector3(0, 0, 1.5), 1.0, 0.6, 40.0)
 	Engine.time_scale = 2.0
 	tt = 0.0
 	var moving_seen := false

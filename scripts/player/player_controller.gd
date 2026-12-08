@@ -7,8 +7,8 @@ extends Actor
 signal target_changed
 
 var cam_yaw := 0.6
-var cam_pitch := -0.42
-var cam_dist := 6.5
+var cam_pitch := -0.4
+var cam_dist := 5.0
 var move_input := Vector2.ZERO     # UI joystick: x sağ, y ileri
 var sprint := false
 var bot_active := false
@@ -45,7 +45,7 @@ func _ready() -> void:
 	_spring.add_excluded_object(get_rid())
 	_pivot.add_child(_spring)
 	camera = Camera3D.new()
-	camera.fov = 62.0
+	camera.fov = 58.0
 	camera.near = 0.1
 	camera.far = 260.0
 	_spring.add_child(camera)

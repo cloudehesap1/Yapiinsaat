@@ -5,7 +5,7 @@ extends Node3D
 ## dokuları uygular, iskeleti bulur ve AnimLibrary'yi bu iskelete bağlar.
 
 const MODEL_PATH := "res://assets/character/peasant.fbx"
-const TARGET_HEIGHT := 1.78
+const TARGET_HEIGHT := 1.86
 
 static var _shared_lib: AnimLibrary = null
 static var _libs := {}            # model yolu -> AnimLibrary (her iskelet kendi dinlenme pozuyla)

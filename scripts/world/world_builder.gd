@@ -47,34 +47,35 @@ func _sky_and_light() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.3, 0.5, 0.8)
-	sm.sky_horizon_color = Color(0.78, 0.84, 0.88)
-	sm.ground_bottom_color = Color(0.25, 0.3, 0.2)
-	sm.ground_horizon_color = Color(0.62, 0.68, 0.6)
+	sm.sky_top_color = Color(0.4, 0.54, 0.7)
+	sm.sky_horizon_color = Color(0.8, 0.8, 0.76)
+	sm.ground_bottom_color = Color(0.2, 0.22, 0.16)
+	sm.ground_horizon_color = Color(0.6, 0.6, 0.54)
 	sm.sun_angle_max = 25.0
 	sm.sky_curve = 0.13
 	sky.sky_material = sm
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.75
-	env.ambient_light_sky_contribution = 0.7
+	env.ambient_light_energy = 0.62
+	env.ambient_light_sky_contribution = 0.6
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 0.95
+	env.tonemap_exposure = 1.0
+	env.tonemap_white = 1.2
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.72, 0.8, 0.86)
-	env.fog_density = 0.0028
-	env.fog_sky_affect = 0.2
+	env.fog_light_color = Color(0.76, 0.76, 0.72)
+	env.fog_density = 0.0042
+	env.fog_sky_affect = 0.25
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.06
-	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = 0.88
+	env.adjustment_contrast = 1.1
 	we.environment = env
 	root.add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.rotation_degrees = Vector3(-47, -38, 0)
-	sun.light_color = Color(1.0, 0.94, 0.84)
-	sun.light_energy = 1.1
+	sun.rotation_degrees = Vector3(-40, -38, 0)
+	sun.light_color = Color(1.0, 0.9, 0.76)
+	sun.light_energy = 1.28
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
 	sun.shadow_normal_bias = 1.2
@@ -182,8 +183,9 @@ func _grass(zones: Array) -> void:
 		var s := rng.randf_range(0.7, 1.35)
 		var t := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.3), s)), Vector3(p2.x, 0, p2.y))
 		mm.set_instance_transform(i, t)
-		var g := rng.randf_range(0.85, 1.12)
-		mm.set_instance_color(i, Color(g * rng.randf_range(0.95, 1.05), g, g * 0.95))
+		var g := rng.randf_range(0.8, 1.1)
+		var dry := rng.randf() < 0.22
+		mm.set_instance_color(i, Color(g * (rng.randf_range(1.12, 1.3) if dry else rng.randf_range(0.95, 1.05)), g * (1.02 if dry else 1.0), g * (0.72 if dry else 0.9)))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = Vis.grass_material()
@@ -455,91 +457,90 @@ func _production_props() -> void:
 ## Uzakta tepenin üstünde Orta Çağ kalesi: sur duvarları, mazgallar, yuvarlak kuleler,
 ## konik çatılar, iç kale ve sancaklar.
 func _castle(at: Vector3) -> void:
-	var hill := Vis.sphere(root, 30.0, at + Vector3(0, -3.0, 0), ground_mat, Vector3(1.6, 0.3, 1.25), 20)
+	# Gerçekçi, mütevazı bir taş kale: düz mazgallı kuleler, ahşap çatılı ana burç.
+	# Masal şatosu gibi sivri renkli külahlar yok; uzakta, puslu ve ufak durur.
+	var hill := Vis.sphere(root, 30.0, at + Vector3(0, -3.0, 0), ground_mat, Vector3(1.6, 0.26, 1.25), 20)
 	hill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var c := Node3D.new()
-	c.position = at + Vector3(0, 5.2, 0)
+	c.position = at + Vector3(0, 4.2, 0)
 	c.rotation.y = 0.45
+	c.scale = Vector3.ONE * 0.62
 	root.add_child(c)
-	var stone := Vis.stone_wall_material()
-	var roof_a := Vis.mat(Color(0.32, 0.22, 0.3), 0.8)
-	var roof_b := Vis.mat(Color(0.5, 0.2, 0.16), 0.8)
-	var dark := Vis.mat(Color(0.12, 0.1, 0.09), 1.0)
-	var wx := 34.0
-	var wz := 26.0
-	var wh := 7.0
+	var stone := Vis._shader_mat("stone_castle", Vis.STONE_SHADER, {"noise_a": Vis.noise_tex(41, 0.05), "c1": Color(0.5, 0.48, 0.43), "c2": Color(0.37, 0.35, 0.31)})
+	var slate := Vis.mat(Color(0.2, 0.19, 0.18), 0.9)
+	var timber := Vis.mat(Color(0.24, 0.17, 0.11), 0.95)
+	var dark := Vis.mat(Color(0.07, 0.06, 0.05), 1.0)
+	var wx := 30.0
+	var wz := 22.0
+	var wh := 6.0
 	var merlons: Array[Transform3D] = []
-	# sur duvarları
+	var mt := func(local: Vector3) -> void:
+		merlons.append(Transform3D(Basis(), c.transform * local))
+	# sur duvarları + mazgallar
 	for side in [[Vector3(0, 0, wz * 0.5), wx, true], [Vector3(0, 0, -wz * 0.5), wx, true], [Vector3(wx * 0.5, 0, 0), wz, false], [Vector3(-wx * 0.5, 0, 0), wz, false]]:
 		var p: Vector3 = side[0]
 		var l: float = side[1]
 		var ax: bool = side[2]
-		Vis.box(c, Vector3(l, wh, 1.8) if ax else Vector3(1.8, wh, l), p + Vector3(0, wh * 0.5, 0), stone)
-		var n := int(l / 1.6)
+		Vis.box(c, Vector3(l, wh, 1.6) if ax else Vector3(1.6, wh, l), p + Vector3(0, wh * 0.5, 0), stone)
+		var n := int(l / 1.4)
 		for k in range(n):
+			if k % 2 == 1:
+				continue
 			var o := -l * 0.5 + (k + 0.5) * l / float(n)
-			if k % 2 == 0:
-				merlons.append(Transform3D(Basis(), c.transform * (p + (Vector3(o, wh + 0.45, 0.6) if ax else Vector3(0.6 * signf(p.x), wh + 0.45, o)))))
-	# köşe kuleleri
+			mt.call(p + (Vector3(o, wh + 0.4, 0.55 * signf(p.z)) if ax else Vector3(0.55 * signf(p.x), wh + 0.4, o)))
+	# köşe kuleleri: kare, düz mazgallı, biraz yüksek
 	for x in [-wx * 0.5, wx * 0.5]:
 		for z in [-wz * 0.5, wz * 0.5]:
-			Vis.cyl(c, 3.0, 3.3, 11.0, Vector3(x, 5.5, z), stone, Vector3.ZERO, 14)
-			Vis.cyl(c, 3.4, 3.4, 0.6, Vector3(x, 11.2, z), stone, Vector3.ZERO, 14)
-			var cone := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.0
-			cm.bottom_radius = 3.7
-			cm.height = 5.5
-			cm.radial_segments = 14
-			cone.mesh = cm
-			cone.material_override = roof_a
-			cone.position = Vector3(x, 14.2, z)
-			c.add_child(cone)
-			Vis.box(c, Vector3(0.6, 1.2, 0.2), Vector3(x, 7.0, z + (3.05 if z > 0 else -3.05)), dark)
-	# kapı kuleleri (güneyde, oyuncuya bakar)
-	for x2 in [-3.5, 3.5]:
-		Vis.cyl(c, 2.2, 2.4, 10.0, Vector3(x2, 5.0, wz * 0.5 + 0.6), stone, Vector3.ZERO, 12)
-		var cone2 := MeshInstance3D.new()
-		var cm2 := CylinderMesh.new()
-		cm2.top_radius = 0.0
-		cm2.bottom_radius = 2.7
-		cm2.height = 4.2
-		cm2.radial_segments = 12
-		cone2.mesh = cm2
-		cone2.material_override = roof_b
-		cone2.position = Vector3(x2, 12.1, wz * 0.5 + 0.6)
-		c.add_child(cone2)
-	Vis.box(c, Vector3(4.0, 5.0, 0.3), Vector3(0, 2.5, wz * 0.5 + 0.95), dark)
-	Vis.box(c, Vector3(5.2, 1.0, 2.6), Vector3(0, 7.5, wz * 0.5 + 0.6), stone)
-	# iç kale (donjon)
-	Vis.box(c, Vector3(12.0, 17.0, 11.0), Vector3(-3.0, 8.5, -2.0), stone)
-	for x3 in [-9.0, 3.0]:
-		for z3 in [-7.5, 3.5]:
-			Vis.cyl(c, 1.2, 1.2, 4.0, Vector3(x3, 19.0, z3), stone, Vector3.ZERO, 10)
-			var cone3 := MeshInstance3D.new()
-			var cm3 := CylinderMesh.new()
-			cm3.top_radius = 0.0
-			cm3.bottom_radius = 1.5
-			cm3.height = 3.2
-			cm3.radial_segments = 10
-			cone3.mesh = cm3
-			cone3.material_override = roof_b
-			cone3.position = Vector3(x3, 22.6, z3)
-			c.add_child(cone3)
-	for k2 in range(5):
-		Vis.box(c, Vector3(0.7, 1.4, 0.2), Vector3(-7.0 + k2 * 2.0, 12.0, 3.55), dark)
-	for k3 in range(4):
-		merlons.append(Transform3D(Basis(), c.transform * Vector3(-8.5 + k3 * 3.6, 17.5, 3.4)))
-	# sancaklar
-	var banner := Vis.mat(Color(0.62, 0.12, 0.1), 0.9)
-	var gold := Vis.mat(Color(0.85, 0.66, 0.25), 0.5, 0.3)
-	for bx in [-3.5, 3.5]:
-		Vis.cyl(c, 0.06, 0.06, 3.0, Vector3(bx, 15.6, wz * 0.5 + 0.6), dark, Vector3.ZERO, 6)
-		Vis.box(c, Vector3(1.4, 0.9, 0.05), Vector3(bx + 0.75, 16.5, wz * 0.5 + 0.6), banner)
-	Vis.box(c, Vector3(1.6, 4.0, 0.1), Vector3(-3.0, 12.0, 3.56), banner)
-	Vis.box(c, Vector3(0.7, 0.7, 0.12), Vector3(-3.0, 12.6, 3.6), gold)
+			var th := 9.0
+			Vis.box(c, Vector3(4.6, th, 4.6), Vector3(x, th * 0.5, z), stone)
+			Vis.box(c, Vector3(5.2, 0.5, 5.2), Vector3(x, th + 0.1, z), stone)
+			for k2 in range(4):
+				var o2 := -1.95 + k2 * 1.3
+				mt.call(Vector3(x + o2, th + 0.75, z + 2.2))
+				mt.call(Vector3(x + o2, th + 0.75, z - 2.2))
+				mt.call(Vector3(x + 2.2, th + 0.75, z + o2))
+				mt.call(Vector3(x - 2.2, th + 0.75, z + o2))
+			for k3 in range(2):
+				Vis.box(c, Vector3(0.3, 1.0, 0.1), Vector3(x, 3.5 + k3 * 3.0, z + (2.32 if z > 0 else -2.32)), dark)
+	# kapı: iki yarım kule, kemer, ahşap kapı
+	for x2 in [-3.0, 3.0]:
+		Vis.box(c, Vector3(3.2, 8.0, 3.6), Vector3(x2, 4.0, wz * 0.5 + 0.4), stone)
+		for k4 in range(3):
+			mt.call(Vector3(x2 - 1.0 + k4 * 1.0, 8.6, wz * 0.5 + 2.0))
+	Vis.box(c, Vector3(2.8, 4.0, 0.3), Vector3(0, 2.0, wz * 0.5 + 0.9), timber)
+	Vis.box(c, Vector3(3.0, 0.5, 0.4), Vector3(0, 4.2, wz * 0.5 + 0.9), dark)
+	Vis.box(c, Vector3(3.4, 1.4, 3.0), Vector3(0, 6.6, wz * 0.5 + 0.4), stone)
+	# ana burç (donjon): kare taş gövde, ahşap kirişli kırma çatı
+	var kx := -3.0
+	var kz := -2.0
+	Vis.box(c, Vector3(10.0, 13.0, 9.0), Vector3(kx, 6.5, kz), stone)
+	Vis.box(c, Vector3(10.6, 0.5, 9.6), Vector3(kx, 13.1, kz), stone)
+	var roof := MeshInstance3D.new()
+	var pm := PrismMesh.new()
+	pm.size = Vector3(10.0, 4.0, 9.0)
+	roof.mesh = pm
+	roof.material_override = slate
+	roof.position = Vector3(kx, 15.3, kz)
+	c.add_child(roof)
+	for k5 in range(4):
+		Vis.box(c, Vector3(0.5, 1.2, 0.15), Vector3(kx - 3.0 + k5 * 2.0, 9.5, kz + 4.55), dark)
+		Vis.box(c, Vector3(0.5, 1.0, 0.15), Vector3(kx - 3.0 + k5 * 2.0, 5.5, kz + 4.55), dark)
+	# küçük bir yan bina (ahır / kışla)
+	Vis.box(c, Vector3(9.0, 3.6, 4.0), Vector3(8.0, 1.8, -7.0), stone)
+	var r2 := MeshInstance3D.new()
+	var pm2 := PrismMesh.new()
+	pm2.size = Vector3(9.4, 2.2, 4.4)
+	r2.mesh = pm2
+	r2.material_override = timber
+	r2.rotation.y = 0.0
+	r2.position = Vector3(8.0, 4.7, -7.0)
+	c.add_child(r2)
+	# tek, küçük, soluk sancak
+	var banner := Vis.mat(Color(0.42, 0.12, 0.1), 0.95)
+	Vis.cyl(c, 0.06, 0.06, 3.2, Vector3(kx, 18.6, kz), dark, Vector3.ZERO, 6)
+	Vis.box(c, Vector3(1.3, 0.8, 0.05), Vector3(kx + 0.7, 19.6, kz), banner)
 	var mb := BoxMesh.new()
-	mb.size = Vector3(0.9, 0.9, 0.9)
+	mb.size = Vector3(0.8, 0.9, 0.8) * 0.62
 	_mm(mb, merlons, stone, false)
 	for ch in c.get_children():
 		if ch is GeometryInstance3D:

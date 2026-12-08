@@ -206,8 +206,8 @@ static func brick_mesh() -> ArrayMesh:
 const WOOD_SHADER := """
 shader_type spatial;
 uniform sampler2D noise_a : repeat_enable, filter_linear_mipmap;
-uniform vec3 c1 : source_color = vec3(0.47, 0.33, 0.20);
-uniform vec3 c2 : source_color = vec3(0.30, 0.20, 0.12);
+uniform vec3 c1 : source_color = vec3(0.44, 0.34, 0.24);
+uniform vec3 c2 : source_color = vec3(0.25, 0.18, 0.12);
 uniform float grain_scale = 1.0;
 varying vec3 lp;
 varying vec3 ln;
@@ -223,8 +223,14 @@ void fragment() {
 	float rings = sin(g * 40.0) * 0.5 + 0.5;
 	float n = texture(noise_a, uv * 0.3).r;
 	vec3 c = mix(c2, c1, rings * 0.7 + n * 0.3);
+	// yıpranmış, güneşte grileşmiş ahşap; ince çatlak çizgileri
+	float wn = texture(noise_a, uv * 0.07 + 3.1).r;
+	c = mix(c, vec3(dot(c, vec3(0.33))) * vec3(1.05, 1.0, 0.92), smoothstep(0.45, 0.8, wn) * 0.35);
+	float crack = 1.0 - smoothstep(0.0, 0.02, abs(fract(g * 23.0) - 0.5) - 0.47);
+	c *= 1.0 - crack * 0.35;
 	ALBEDO = c;
-	ROUGHNESS = 0.8;
+	ROUGHNESS = 0.88;
+	NORMAL_MAP = normalize(vec3((rings - 0.5) * 0.5, crack * -0.6, 1.0)) * 0.5 + 0.5;
 }
 """
 
@@ -233,8 +239,8 @@ static func wood_material(light := false) -> ShaderMaterial:
 	var key := "wood_%s" % str(light)
 	var p := {"noise_a": noise_tex(5, 0.03)}
 	if light:
-		p["c1"] = Color(0.62, 0.48, 0.32)
-		p["c2"] = Color(0.44, 0.32, 0.20)
+		p["c1"] = Color(0.57, 0.46, 0.33)
+		p["c2"] = Color(0.39, 0.3, 0.2)
 	return _shader_mat(key, WOOD_SHADER, p)
 
 
@@ -266,10 +272,10 @@ const GROUND_SHADER := """
 shader_type spatial;
 uniform sampler2D noise_a : repeat_enable, filter_linear_mipmap;
 uniform sampler2D noise_b : repeat_enable, filter_linear_mipmap;
-uniform vec3 grass1 : source_color = vec3(0.34, 0.45, 0.19);
-uniform vec3 grass2 : source_color = vec3(0.25, 0.36, 0.14);
-uniform vec3 dryg : source_color = vec3(0.52, 0.50, 0.28);
-uniform vec3 dirt : source_color = vec3(0.47, 0.37, 0.26);
+uniform vec3 grass1 : source_color = vec3(0.3, 0.37, 0.17);
+uniform vec3 grass2 : source_color = vec3(0.2, 0.27, 0.11);
+uniform vec3 dryg : source_color = vec3(0.5, 0.45, 0.26);
+uniform vec3 dirt : source_color = vec3(0.43, 0.34, 0.24);
 uniform vec4 zones[24];
 uniform int zone_count = 0;
 uniform vec4 paths[16];
@@ -288,7 +294,8 @@ void fragment() {
 	float n3 = texture(noise_a, p * 0.9).r;
 	float n4 = texture(noise_b, p * 3.1).r;
 	vec3 g = mix(grass1, grass2, smoothstep(0.3, 0.75, n1));
-	g = mix(g, dryg, smoothstep(0.62, 0.85, n2) * 0.45);
+	g = mix(g, dryg, smoothstep(0.58, 0.85, n2) * 0.6);
+	g = mix(g, g * vec3(0.78, 0.82, 0.7), smoothstep(0.55, 0.75, n1) * 0.4);
 	g *= 0.86 + 0.22 * n3;
 	// ince çimen dokusu
 	g *= 0.9 + 0.16 * smoothstep(0.35, 0.65, n4);
@@ -305,10 +312,16 @@ void fragment() {
 		float d2 = seg_d(p, s.xy, s.zw);
 		work = max(work, 1.0 - smoothstep(0.7, 1.35 + n2 * 0.5, d2));
 	}
-	vec3 dc = dirt * (0.85 + 0.25 * n3);
-	// tekerlek izleri ve çakıl
+	vec3 dc = dirt * (0.82 + 0.3 * n3);
+	// nemli koyu lekeler, tozlu açık bölgeler, çakıl taşları
+	dc = mix(dc, dc * vec3(0.7, 0.66, 0.62), smoothstep(0.55, 0.8, n2) * 0.55);
+	dc = mix(dc, dc * vec3(1.18, 1.14, 1.08), smoothstep(0.6, 0.85, texture(noise_a, p * 0.05).r) * 0.5);
 	float peb = smoothstep(0.8, 0.84, n4) * work;
-	dc = mix(dc, dc * 0.72, peb);
+	dc = mix(dc, dc * 0.68, peb);
+	float stone = smoothstep(0.86, 0.9, texture(noise_b, p * 1.7).r);
+	dc = mix(dc, vec3(0.6, 0.57, 0.52) * (0.8 + 0.3 * n3), stone * 0.75);
+	// çimenden toprağa geçiş: kenarda seyrek, kuru otlar
+	g = mix(g, dryg * 0.85, smoothstep(0.15, 0.6, work) * 0.5);
 	vec3 c = mix(g, dc, work);
 	ALBEDO = c;
 	ROUGHNESS = 0.95;
@@ -321,8 +334,8 @@ void fragment() {
 const GRASS_SHADER := """
 shader_type spatial;
 render_mode cull_disabled, shadows_disabled;
-uniform vec3 base_c : source_color = vec3(0.27, 0.38, 0.15);
-uniform vec3 tip_c : source_color = vec3(0.56, 0.64, 0.3);
+uniform vec3 base_c : source_color = vec3(0.17, 0.23, 0.09);
+uniform vec3 tip_c : source_color = vec3(0.48, 0.52, 0.26);
 varying float h;
 varying vec3 tint;
 void vertex() {

@@ -314,6 +314,19 @@ func _phase1() -> void:
 	await _shot("first_akce")
 	var money_a := Game.money
 	_log("Aynı kerpiç ikinci kez ödül vermez", not Game.reward_brick(site.index, 0) and Game.money == money_a, "")
+	# --- İlk geliştirmeye yetecek akçe: geliştirme ekranı kendiliğinden, animasyonla açılır
+	_log("Etiketler sade: uzaktaki istasyon adları gizli", _visible_station_tags(ui) <= 2, "görünen=%d" % _visible_station_tags(ui))
+	Game.add_money(maxi(0, 22 - Game.money))
+	tt = 0.0
+	while not ui._shop.visible and tt < 8.0:
+		await _wait(0.2)
+		tt += 0.2
+	_log("İlk geliştirme ekranı kendiliğinden açıldı", ui._shop.visible and int(Game.stats.get("shop_intro", 0)) == 1, "")
+	await _wait(0.9)
+	await _shot("shop_intro")
+	ui._close(ui._shop)
+	await _wait(2.0)
+	_log("Geliştirme ekranı yalnız bir kez kendiliğinden açılır", not ui._shop.visible, "")
 	# --- Kilitli öğeler
 	_log("Kilitli: Su Dolabı (önce Kuyu Çıkrığı)", Game.skill_locked("oto_su") != "" and not Game.can_buy_skill("oto_su"), Game.skill_locked("oto_su"))
 	_log("Kilitli: Yük Arabası (önce El Arabası 5)", Game.skill_locked("yuk_arabasi") != "", Game.skill_locked("yuk_arabasi"))
@@ -644,11 +657,62 @@ func _phase2() -> void:
 	await _frames(10)
 	await _shot("pause")
 	ui2._close(ui2._pause)
+	await _hero_shots(site)
 	_write_results("user://autotest_results_phase2.json")
 	DirAccess.remove_absolute("user://autotest_phase2")
 	print("AUTOTEST PHASE2 DONE fails=%d" % fails)
 	print("AUTOTEST_EXIT %d" % (1 if fails > 0 else 0))
 	get_tree().quit(1 if fails > 0 else 0)
+
+
+func _visible_station_tags(ui: UIManager) -> int:
+	var n := 0
+	for pc in ui._tag_pool:
+		var c := pc as Control
+		if c.visible and c.modulate.a > 0.3 and str(c.get_meta("kind")) == "station":
+			n += 1
+	return n
+
+
+## Logo ve uygulama simgesi için oyun içinden "kahraman" çekimleri (PNG)
+func _hero_shots(site: ConstructionSite) -> void:
+	if not shots:
+		return
+	var ui: UIManager = world.get("ui")
+	ui.set_hud_visible(false)
+	var sun := get_tree().root.find_child("Sun", true, false) as DirectionalLight3D
+	if sun != null:
+		sun.rotation_degrees = Vector3(-20, -55, 0)
+		sun.light_color = Color(1.0, 0.8, 0.58)
+		sun.light_energy = 1.55
+	var front := site.global_position + Vector3(-1.2, 0, site.bp.size.z * 0.5 + 2.6)
+	p.global_position = front
+	p.velocity = Vector3.ZERO
+	p.input_enabled = false
+	p.facing_yaw = PI - 0.35
+	p.rotation.y = p.facing_yaw
+	p.inv.set_load(BrickInventory.Kind.DRY, 6)
+	await _wait(1.2)
+	var cam := Camera3D.new()
+	world.add_child(cam)
+	var sets := [
+		[Vector3(0.9, 1.45, 2.4), Vector3(0, 1.3, 0), 38.0],
+		[Vector3(2.2, 0.75, 4.6), Vector3(0, 1.7, -2.0), 46.0],
+		[Vector3(-1.6, 1.2, 2.9), Vector3(0.1, 1.35, 0), 40.0],
+	]
+	var k := 0
+	for st in sets:
+		cam.fov = float(st[2])
+		cam.global_position = front + (st[0] as Vector3)
+		cam.look_at(front + (st[1] as Vector3), Vector3.UP)
+		cam.make_current()
+		await _frames(12)
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		if img != null:
+			img.save_png("%s/hero_%d.png" % [SHOT_DIR, k])
+		k += 1
+	cam.queue_free()
 
 
 func _write_results(path: String) -> void:

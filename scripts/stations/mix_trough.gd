@@ -23,6 +23,7 @@ var _hoe: Node3D
 var _hoe_handle: MeshInstance3D
 var _hoe_blade: MeshInstance3D
 var _ripple_t := 0.0
+var _info: WorldTag
 const SIZE := 2.6
 
 signal contents_changed
@@ -36,6 +37,7 @@ func _ready() -> void:
 	_vis = Node3D.new()
 	add_child(_vis)
 	Vis.label(self, "KARIŞTIRMA TEKNESİ", Vector3(0, 1.0, -0.7))
+	_info = Vis.label(self, "", Vector3(0, 0.35, 1.0), "info", 7.0)
 	# çapa (karıştırırken ustanın elinde)
 	_hoe = Node3D.new()
 	_hoe.top_level = true
@@ -116,6 +118,13 @@ func _rebuild() -> void:
 
 
 func _refresh() -> void:
+	if _info != null:
+		var parts: Array[String] = []
+		if soil > 0: parts.append("toprak %d" % soil)
+		if water > 0: parts.append("su %d" % water)
+		if straw > 0: parts.append("saman %d" % straw)
+		if mud > 0: parts.append("çamur %d" % mud)
+		_info.text = "  ·  ".join(parts)
 	if _surface == null:
 		return
 	var c := float(maxi(cap(), 1))

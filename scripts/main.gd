@@ -704,7 +704,7 @@ func serialize() -> Dictionary:
 	return {
 		"player": {"x": player.global_position.x, "z": player.global_position.z, "ry": player.facing_yaw,
 			"k": player.inv.kind, "n": player.inv.count, "cart": player.cart != null,
-			"cy": player.cam_yaw, "cd": player.cam_dist},
+			"cy": player.cam_yaw, "cd2": player.cam_dist},
 		"molds": ms,
 		"yard": yard.serialize(),
 		"cart": cart.serialize(),
@@ -750,7 +750,7 @@ func _deserialize(d: Dictionary) -> void:
 		player.facing_yaw = float(pd.get("ry", 0.0))
 		player.rotation.y = player.facing_yaw
 		player.cam_yaw = float(pd.get("cy", player.cam_yaw))
-		player.cam_dist = float(pd.get("cd", player.cam_dist))
+		player.cam_dist = float(pd.get("cd2", player.cam_dist))
 		var k := int(pd.get("k", 0))
 		var n := int(pd.get("n", 0))
 		if k != BrickInventory.Kind.NONE and n > 0:

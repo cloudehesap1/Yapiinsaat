@@ -113,6 +113,10 @@ func _walk_to(target: Vector3, mag := 1.0, stop := 0.9, timeout := 25.0) -> bool
 	return ok
 
 
+var _watch_stream: MixTrough = null
+var _stream_seen := false
+
+
 func _do_interact(expect_target: Node, expect_anims: Array, label: String) -> bool:
 	p.bot_input = Vector2.ZERO
 	await _frames(4)
@@ -134,6 +138,9 @@ func _do_interact(expect_target: Node, expect_anims: Array, label: String) -> bo
 	while (p.anim.is_busy() or _followup_pending()) and t < 10.0:
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
+		if _watch_stream != null and not _stream_seen and _watch_stream._stream.visible:
+			_stream_seen = true
+			await _shot("water_pour")
 	await _frames(10)
 	var seen := []
 	for a in expect_anims:
@@ -250,7 +257,10 @@ func _phase1() -> void:
 	await _go_use(well, ["draw_water"], "Kuyudan ip çekerek su alır")
 	_log("Kovada su", p.inv.kind == BrickInventory.Kind.WATER and p.inv.count == Game.water_per_trip(), "su=%d" % p.inv.count)
 	await _shot("water_bucket")
+	_watch_stream = tr
 	await _go_use(tr, ["pour_mud"], "Suyu tekneye döker")
+	_watch_stream = null
+	_log("Su kovadan akarak tekneye dökülür (akan su sütunu)", _stream_seen, "")
 	await _frames(10)
 	_log("Teknede su var; eğitim 2 → 3 (Çamur hazırla)", tr.water == 2 and tut.step() == 2, "su=%d" % tr.water)
 	# --- 3: toprak + saman + karıştır

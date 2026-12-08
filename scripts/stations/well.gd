@@ -35,10 +35,7 @@ func _rebuild() -> void:
 	var ring_h := 0.8 + (0.2 if lv >= 3 else 0.0)
 	Vis.cyl(_vis, 0.9, 1.0, ring_h, Vector3(0, ring_h * 0.5, 0), stone, Vector3.ZERO, 18)
 	Vis.cyl(_vis, 0.96, 0.96, 0.08, Vector3(0, ring_h + 0.02, 0), Vis.mat(Color(0.4, 0.38, 0.35), 0.95), Vector3.ZERO, 18)
-	var wm := StandardMaterial3D.new()
-	wm.albedo_color = Color(0.12, 0.2, 0.24)
-	wm.roughness = 0.05
-	wm.metallic_specular = 0.9
+	var wm := Vis.water_material("small")
 	Vis.cyl(_vis, 0.74, 0.74, 0.03, Vector3(0, ring_h - 0.08, 0), wm, Vector3.ZERO, 18)
 	# direkler ve tambur
 	var post_h := 1.75 + ring_h

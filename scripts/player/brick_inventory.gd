@@ -101,7 +101,7 @@ func _rebuild() -> void:
 		Vis.cyl(_tray, 0.172, 0.172, 0.025, Vector3(0, 0.17, 0), band, Vector3.ZERO, 14)
 		Vis.cyl(_tray, 0.152, 0.152, 0.025, Vector3(0, -0.04, 0), band, Vector3.ZERO, 14)
 		Vis.box(_tray, Vector3(0.36, 0.018, 0.018), Vector3(0, 0.3, 0), band)
-		var fm: Material = Vis.mud_material() if kind == Kind.MUD else Vis.mat(BUCKET_FILL[kind], 0.15 if kind == Kind.WATER else 1.0)
+		var fm: Material = Vis.mud_material() if kind == Kind.MUD else (Vis.water_material("small") if kind == Kind.WATER else Vis.mat(BUCKET_FILL[kind], 1.0))
 		_mound = Vis.cyl(_tray, 0.155, 0.155, 0.04, Vector3(0, 0.18, 0), fm, Vector3.ZERO, 14)
 		if kind == Kind.SOIL:
 			_mound.scale = Vector3(1, 2.0, 1)

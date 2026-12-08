@@ -663,3 +663,100 @@ static func static_box(parent: Node, size: Vector3, pos: Vector3, rot_y := 0.0) 
 	sb.add_child(cs)
 	parent.add_child(sb)
 	return sb
+
+
+## Su: kayan iki dalga katmanı, kıyıdan bakınca gökyüzü yansıması (fresnel), parlak benekler.
+## flow > 0 ise UV.y boyunca akar (oluk, şelale, kovadan dökülen su). Halka dalga: rip_c / rip_t.
+const WATER_SHADER := """
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_disabled;
+uniform sampler2D noise_a : repeat_enable, filter_linear_mipmap;
+uniform vec3 deep_c : source_color = vec3(0.06, 0.15, 0.17);
+uniform vec3 shallow_c : source_color = vec3(0.2, 0.34, 0.33);
+uniform vec3 sky_c : source_color = vec3(0.72, 0.79, 0.84);
+uniform vec3 foam_c : source_color = vec3(0.86, 0.9, 0.9);
+uniform float alpha = 0.8;
+uniform float flow = 0.0;
+uniform float wscale = 1.0;
+uniform float foam = 0.0;
+uniform vec2 rip_c = vec2(0.0);
+uniform float rip_t = 99.0;
+varying vec3 wp;
+varying vec3 lp;
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	lp = VERTEX;
+}
+float hh(vec2 p) { return texture(noise_a, p).r; }
+void fragment() {
+	float t = TIME;
+	vec2 uv;
+	vec2 d1;
+	vec2 d2;
+	if (flow > 0.0) {
+		uv = UV * vec2(1.0, 3.0);
+		d1 = vec2(0.0, -t * flow);
+		d2 = vec2(0.31, -t * flow * 1.43);
+	} else {
+		uv = wp.xz * wscale;
+		d1 = vec2(t * 0.021, t * 0.013);
+		d2 = vec2(-t * 0.017, t * 0.026);
+	}
+	float e = 0.008;
+	vec2 a1 = uv * 0.55 + d1;
+	vec2 a2 = uv * 1.2 + d2;
+	float hx = (hh(a1 + vec2(e, 0.0)) - hh(a1 - vec2(e, 0.0))) + 0.6 * (hh(a2 + vec2(e, 0.0)) - hh(a2 - vec2(e, 0.0)));
+	float hz = (hh(a1 + vec2(0.0, e)) - hh(a1 - vec2(0.0, e))) + 0.6 * (hh(a2 + vec2(0.0, e)) - hh(a2 - vec2(0.0, e)));
+	vec2 n2 = vec2(hx, hz) * 7.0;
+	// dökülen suyun yaydığı halkalar
+	float rd = length(lp.xz - rip_c);
+	float front = rip_t * 0.55;
+	float ring = sin(rd * 46.0 - rip_t * 16.0) * exp(-rip_t * 2.4) * (1.0 - smoothstep(front - 0.02, front + 0.06, rd));
+	n2 += (lp.xz - rip_c) / max(rd, 0.001) * ring * 0.9;
+	NORMAL_MAP = vec3(clamp(n2 * 0.5 + 0.5, 0.0, 1.0), 1.0);
+	NORMAL_MAP_DEPTH = 1.0;
+	float fr = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	vec3 col = mix(shallow_c, deep_c, smoothstep(0.3, 0.7, hh(uv * 0.25 + d1 * 0.3)));
+	col = mix(col, sky_c, fr * 0.65);
+	float fm = 0.0;
+	if (flow > 0.0) {
+		fm = smoothstep(0.58, 0.78, hh(uv * vec2(2.2, 0.45) + d1 * 1.6)) * foam;
+	} else {
+		fm = abs(ring) * 0.6 * foam;
+	}
+	col = mix(col, foam_c, clamp(fm, 0.0, 1.0));
+	ALBEDO = col;
+	ROUGHNESS = 0.05;
+	SPECULAR = 0.65;
+	ALPHA = clamp(mix(alpha, 1.0, fr * 0.5) + fm * 0.4, 0.0, 1.0);
+}
+"""
+
+
+## still: durgun (tekne, kuyu, gölet, kova) · flow: akan su · soil: dökülen toprak
+static func water_material(kind := "still") -> ShaderMaterial:
+	var p := {"noise_a": noise_tex(77, 0.035, 256, 3)}
+	match kind:
+		"flow":
+			p["flow"] = 1.6
+			p["foam"] = 0.8
+			p["alpha"] = 0.72
+		"soil":
+			p["flow"] = 1.3
+			p["foam"] = 0.5
+			p["alpha"] = 1.0
+			p["deep_c"] = Color(0.3, 0.21, 0.13)
+			p["shallow_c"] = Color(0.46, 0.34, 0.22)
+			p["sky_c"] = Color(0.5, 0.4, 0.3)
+			p["foam_c"] = Color(0.56, 0.43, 0.29)
+		"pond":
+			p["wscale"] = 0.35
+			p["alpha"] = 0.88
+			p["deep_c"] = Color(0.05, 0.12, 0.12)
+		"small":
+			p["wscale"] = 2.5
+			p["foam"] = 0.6
+		_:
+			p["wscale"] = 1.4
+			p["foam"] = 0.7
+	return _shader_mat("water_" + kind, WATER_SHADER, p)

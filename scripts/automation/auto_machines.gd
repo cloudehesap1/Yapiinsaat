@@ -135,13 +135,8 @@ func _beam(parent: Node3D, a: Vector3, b: Vector3, w: float, h: float, m: Materi
 	return mi
 
 
-func _water_mat() -> StandardMaterial3D:
-	var wm := StandardMaterial3D.new()
-	wm.albedo_color = Color(0.32, 0.52, 0.6, 0.85)
-	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wm.roughness = 0.05
-	wm.metallic_specular = 0.9
-	return wm
+func _water_mat() -> ShaderMaterial:
+	return Vis.water_material("flow")
 
 
 func _build_water(lv: int) -> void:

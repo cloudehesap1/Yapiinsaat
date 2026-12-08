@@ -212,12 +212,8 @@ func _pond(c: Vector3) -> void:
 	cm.height = 0.04
 	cm.radial_segments = 32
 	w.mesh = cm
-	var wm := StandardMaterial3D.new()
-	wm.albedo_color = Color(0.2, 0.34, 0.36, 0.9)
-	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wm.roughness = 0.08
-	wm.metallic_specular = 0.9
-	w.material_override = wm
+	w.material_override = Vis.water_material("pond")
+	w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	w.position = c + Vector3(0, 0.03, 0)
 	w.scale = Vector3(1.0, 1.0, 0.65)
 	root.add_child(w)

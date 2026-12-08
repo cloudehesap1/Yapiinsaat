@@ -24,6 +24,10 @@ var _hoe_handle: MeshInstance3D
 var _hoe_blade: MeshInstance3D
 var _ripple_t := 0.0
 var _info: WorldTag
+var _water_mat: ShaderMaterial
+var _stream: MeshInstance3D
+var _pour_actor: Actor = null
+var _rip_t := 99.0
 const SIZE := 2.6
 
 signal contents_changed
@@ -99,12 +103,22 @@ func _rebuild() -> void:
 	var wp := PlaneMesh.new()
 	wp.size = Vector2(1.2, 1.1)
 	_water.mesh = wp
-	var wm := StandardMaterial3D.new()
-	wm.albedo_color = Color(0.3, 0.45, 0.5, 0.85)
-	wm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	wm.roughness = 0.05
-	wm.metallic_specular = 0.9
-	_water.material_override = wm
+	_water_mat = Vis.water_material("still").duplicate() as ShaderMaterial
+	_water.material_override = _water_mat
+	_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# kovadan dökülen su / toprak akışı
+	_stream = MeshInstance3D.new()
+	var sm := CylinderMesh.new()
+	sm.top_radius = 0.028
+	sm.bottom_radius = 0.05
+	sm.height = 1.0
+	sm.radial_segments = 10
+	sm.rings = 3
+	_stream.mesh = sm
+	_stream.top_level = true
+	_stream.visible = false
+	_stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_stream)
 	_water.position = Vector3(0.55, 0.09, 0.5)
 	_vis.add_child(_water)
 	_straw_bits = Node3D.new()
@@ -152,6 +166,48 @@ func _refresh() -> void:
 func set_menu_preview(v: bool) -> void:
 	menu_preview = v
 	_refresh()
+
+
+## Kovadan tekneye ince, akan bir su (ya da toprak) sütunu; düştüğü yerde halkalar
+func _update_stream(delta: float) -> void:
+	if _stream == null:
+		return
+	_rip_t += delta
+	var a := _pour_actor
+	var on := a != null and is_instance_valid(a) and a.anim.action == "pour_mud" and a.inv.tray_tilt > 0.45 \
+		and (a.inv.kind == BrickInventory.Kind.WATER or a.inv.kind == BrickInventory.Kind.SOIL) and a.inv._tray != null
+	if not on:
+		if _stream.visible:
+			_stream.visible = false
+		if a != null and (not is_instance_valid(a) or a.anim.action != "pour_mud"):
+			_pour_actor = null
+	else:
+		var is_w := a.inv.kind == BrickInventory.Kind.WATER
+		var top: Vector3 = (a.inv._tray as Node3D).global_transform * Vector3(0, 0.16, -0.17)
+		var surf_y := _water.global_position.y if (is_w and _water.visible) else global_position.y + 0.12
+		var c := global_position
+		var flat := Vector2(top.x - c.x, top.z - c.z)
+		var bottom := Vector3(top.x, surf_y, top.z)
+		if flat.length() > 0.01:
+			var inward := -Vector3(flat.x, 0, flat.y).normalized()
+			bottom += inward * 0.08
+		var dv := top - bottom
+		var ln := maxf(dv.length(), 0.05)
+		var y := dv / ln
+		var x := y.cross(Vector3.FORWARD)
+		if x.length() < 0.01:
+			x = y.cross(Vector3.RIGHT)
+		x = x.normalized()
+		var z := x.cross(y).normalized()
+		_stream.global_transform = Transform3D(Basis(x, y * ln, z), (top + bottom) * 0.5)
+		_stream.material_override = Vis.water_material("flow" if is_w else "soil")
+		_stream.visible = true
+		# akış sürdükçe halkalar yeniden doğar
+		if _rip_t > 0.45:
+			_rip_t = 0.0
+			var lpnt := _water.to_local(bottom)
+			_water_mat.set_shader_parameter("rip_c", Vector2(lpnt.x, lpnt.z))
+	_water_mat.set_shader_parameter("rip_t", _rip_t)
 
 
 func _ripple() -> void:
@@ -214,6 +270,7 @@ func do_action(a: Actor, id: String) -> void:
 	match id:
 		"add_soil", "add_water":
 			var is_w := id == "add_water"
+			_pour_actor = a
 			var tilt := func():
 				var tw := create_tween()
 				tw.tween_property(a.inv, "tray_tilt", 1.0, 0.25)
@@ -304,6 +361,7 @@ func auto_mix_one() -> bool:
 func _process(delta: float) -> void:
 	if Game.skill("tekne") != _built_lv:
 		_rebuild()
+	_update_stream(delta)
 	if _ripple_t > 0.0 and _surface != null:
 		_ripple_t -= delta
 		var k := sin(_ripple_t / 0.35 * PI) * 0.06

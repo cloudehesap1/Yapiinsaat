@@ -92,7 +92,30 @@ func _hist_since(m: int) -> String:
 	return ",".join(out)
 
 
+## Kurutma rafları katı olduğu için düz çizgi rafları kesiyorsa yanından dolaş
 func _walk_to(target: Vector3, mag := 1.0, stop := 0.9, timeout := 25.0) -> bool:
+	var yd: DryingYard = world.get("yard")
+	if yd != null:
+		var c := yd.global_position
+		var hx := DryingYard.COLS * DryingYard.DX * 0.5 + 0.75
+		var hz := yd.rows * DryingYard.DZ * 0.5 + 0.75
+		var a := p.global_position
+		var hit := false
+		for i in range(1, 20):
+			var q := a.lerp(target, float(i) / 20.0)
+			if absf(q.x - c.x) < hx and absf(q.z - c.z) < hz:
+				hit = true
+				break
+		if hit:
+			var sx1 := c.x - hx - 0.3
+			var sx2 := c.x + hx + 0.3
+			var sx := sx1 if absf(a.x - sx1) + absf(target.x - sx1) <= absf(a.x - sx2) + absf(target.x - sx2) else sx2
+			await _walk_raw(Vector3(sx, 0, a.z), mag, 0.5, 12.0)
+			await _walk_raw(Vector3(sx, 0, target.z), mag, 0.5, 12.0)
+	return await _walk_raw(target, mag, stop, timeout)
+
+
+func _walk_raw(target: Vector3, mag := 1.0, stop := 0.9, timeout := 25.0) -> bool:
 	p.bot_active = true
 	var t := 0.0
 	var ok := false

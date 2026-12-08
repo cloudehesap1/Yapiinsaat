@@ -11,8 +11,16 @@ Godot 4.3 (GL Compatibility) ile yapılmış, Android için yatay ekran 3D oyun.
 6. Yapı yükseldikçe **iskele** ve **vinç** kurulur; tamamlanınca ödül + yeni proje
 
 10 farklı proje: kerpiç duvar, ev, depo, savunma duvarı, kule, tapınak, taş temelli konak,
-anıt, basamaklı piramit, şehir kapısı. Mağazada kalıp, kapasite, kurutma, el arabası,
-taşıyıcı/kalıpçı işçiler ve toplayıcı + taşıma bandı.
+anıt, basamaklı piramit, şehir kapısı.
+
+## Akçe ve yetenekler
+- Yapıya yerleşen **her tuğla 1 akçe** kazandırır; her tuğlanın ödül durumu (proje + plan sırası)
+  kayıtta tutulur, aynı tuğla ikinci kez ödül vermez. Proje bitince ayrıca tamamlama bonusu.
+- 12 yetenek, 4 kategori (Ustalık, Taşıma, Üretim, İnşaat); her seviye oyunda gerçek bir değeri değiştirir.
+
+## Akış
+Ana menü (gerçek oyun dünyası arka planda) → ~30 sn açılış sinematiği → 7 görevli eğitim → serbest oyun.
+Oyunda yalnızca yaşlı usta karakteri vardır; taşıma otomasyonu toplayıcı + bant ile yapılır.
 
 ## Karakter ve animasyon
 - Ana karakter: verilen Mixamo FBX (`assets/character/peasant.fbx`, 43 kemikli mixamorig).

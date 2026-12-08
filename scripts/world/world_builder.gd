@@ -67,8 +67,8 @@ func _sky_and_light() -> void:
 	env.fog_density = 0.0042
 	env.fog_sky_affect = 0.25
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 0.88
-	env.adjustment_contrast = 1.1
+	env.adjustment_saturation = 1.0
+	env.adjustment_contrast = 1.08
 	we.environment = env
 	root.add_child(we)
 	var sun := DirectionalLight3D.new()
@@ -129,6 +129,7 @@ func set_zones(zones: Array) -> void:
 	if not _grass_done:
 		_grass_done = true
 		_grass(zones)
+		_flowers(zones)
 
 
 func _is_dirt(p: Vector2, zones: Array) -> bool:
@@ -429,24 +430,186 @@ func _fence() -> void:
 
 # ------------------------------------------------------------------ üretim alanı süsleri
 func _production_props() -> void:
+	# Düzenli, yaşanmış bir kerpiç atölyesi: alet sundurması, depo sundurması, tuğla
+	# yüklü araba, odun yığınları, fıçılar, sandıklar, çuvallar, kütükler ve çiçekler.
+	# Hepsi katıdır: usta ve işçiler içlerinden geçemez.
 	var light := Vis.wood_material(true)
-	# sandıklar, kereste, fıçılar, kovalar
+	_tool_shed(Vector3(11.4, 0, 8.4), PI)
+	_lean_to(Vector3(-13.4, 0, -4.2), PI * 0.5)
+	_brick_cart(Vector3(-3.4, 0, 9.8), 0.35)
+	# sandıklar (kalıpların doğusunda)
 	for i in range(3):
-		Vis.box(root, Vector3(0.7, 0.55, 0.6), Vector3(7.8, 0.28 + (0.56 if i == 2 else 0.0), 5.2 + (i % 2) * 0.62), light, Vector3(0, 0.1 * i, 0))
+		Vis.box(root, Vector3(0.7, 0.55, 0.6), Vector3(11.2, 0.28 + (0.56 if i == 2 else 0.0), 4.2 + (i % 2) * 0.62), light, Vector3(0, 0.1 * i, 0))
+	_solid(Vector3(11.2, 0, 4.5), Vector3(0.8, 1.1, 1.4))
+	# kereste yığını
 	for i in range(6):
-		Vis.cyl(root, 0.08, 0.08, 3.0, Vector3(9.0, 0.08 + (i / 3) * 0.16, -0.6 + (i % 3) * 0.17), light, Vector3(PI * 0.5, 0, 0), 7)
-	_barrel(Vector3(-1.6, 0, 6.6))
-	_barrel(Vector3(-2.3, 0, 6.9))
-	_barrel(Vector3(8.6, 0, 3.6))
+		Vis.cyl(root, 0.08, 0.08, 3.0, Vector3(11.6, 0.08 + (i / 3) * 0.16, -2.6 + (i % 3) * 0.17), light, Vector3(PI * 0.5, 0, 0), 7)
+	_solid(Vector3(11.6, 0, -2.43), Vector3(0.6, 0.4, 3.0))
+	# fıçılar
+	for bp in [Vector3(-5.6, 0, 9.6), Vector3(-6.2, 0, 10.2), Vector3(-13.8, 0, 1.0), Vector3(-13.9, 0, 2.0), Vector3(10.2, 0, 6.6)]:
+		_barrel(bp)
+		_solid(bp, Vector3(0.62, 0.9, 0.62))
+	# kovalar
 	var band := Vis.mat(Color(0.26, 0.25, 0.24), 0.45, 0.6)
-	for p in [Vector3(-5.0, 0, 6.2), Vector3(-1.0, 0, -2.0)]:
+	for p in [Vector3(-5.4, 0, 5.2), Vector3(-9.2, 0, 0.4)]:
 		Vis.cyl(root, 0.17, 0.14, 0.3, (p as Vector3) + Vector3(0, 0.15, 0), light, Vector3.ZERO, 12)
 		Vis.cyl(root, 0.172, 0.172, 0.025, (p as Vector3) + Vector3(0, 0.26, 0), band, Vector3.ZERO, 12)
-	_woodpile(Vector3(-13.4, 0, -6.0), 0.2)
+		_solid(p, Vector3(0.34, 0.3, 0.34))
+	# odun yığınları
+	_woodpile(Vector3(-13.6, 0, -7.2), 0.2)
+	_solid(Vector3(-13.6, 0, -7.2), Vector3(1.4, 0.7, 0.9), 0.2)
+	_woodpile(Vector3(-14.2, 0, 5.0), PI * 0.5)
+	_solid(Vector3(-14.2, 0, 5.0), Vector3(1.4, 0.7, 0.9), PI * 0.5)
 	# yuvarlak saman yığını
 	var straw := Vis.straw_material()
-	Vis.sphere(root, 1.1, Vector3(-13.0, 0.6, -2.6), straw, Vector3(1.0, 1.0, 1.0), 12)
-	Vis.cyl(root, 0.04, 0.04, 2.2, Vector3(-13.0, 1.2, -2.6), Vis.wood_material(false), Vector3.ZERO, 6)
+	Vis.sphere(root, 1.1, Vector3(-13.0, 0.6, -1.6), straw, Vector3(1.0, 1.0, 1.0), 12)
+	Vis.cyl(root, 0.04, 0.04, 2.2, Vector3(-13.0, 1.2, -1.6), Vis.wood_material(false), Vector3.ZERO, 6)
+	_solid(Vector3(-13.0, 0, -1.6), Vector3(2.0, 1.4, 2.0))
+	# kütük + balta, tabure
+	_stump(Vector3(-4.6, 0, -1.8), true)
+	_stump(Vector3(-1.2, 0, 11.2), false)
+	_stump(Vector3(8.4, 0, 10.4), false)
+
+
+## İçinden geçilmeyen görünmez kutu (dünya katmanı değil: kamera çarpmaz)
+func _solid(at: Vector3, size: Vector3, rot := 0.0) -> void:
+	var sb := Vis.static_box(root, size, at + Vector3(0, size.y * 0.5, 0), rot)
+	sb.collision_layer = 4
+
+
+## Alet sundurması: dört direk, eğik kiremit/tahta çatı, arka tahta duvar, tezgâh, aletler, çuvallar
+func _tool_shed(at: Vector3, rot: float) -> void:
+	var n := Node3D.new()
+	n.position = at
+	n.rotation.y = rot
+	root.add_child(n)
+	var wood := Vis.wood_material(false)
+	var light := Vis.wood_material(true)
+	var shingle := Vis.mat(Color(0.36, 0.22, 0.15), 0.9)
+	var w := 3.6
+	var d := 2.2
+	for x in [-w * 0.5, w * 0.5]:
+		Vis.box(n, Vector3(0.14, 2.3, 0.14), Vector3(x, 1.15, d * 0.5), wood)
+		Vis.box(n, Vector3(0.14, 1.9, 0.14), Vector3(x, 0.95, -d * 0.5), wood)
+	Vis.box(n, Vector3(w + 0.2, 0.12, 0.12), Vector3(0, 2.3, d * 0.5), wood)
+	Vis.box(n, Vector3(w + 0.2, 0.12, 0.12), Vector3(0, 1.9, -d * 0.5), wood)
+	# eğik çatı: kiremit sıraları
+	for k in range(6):
+		var t := float(k) / 5.0
+		var r := Vis.box(n, Vector3(w + 0.6, 0.06, 0.5), Vector3(0, 2.42 - 0.44 * t, d * 0.5 + 0.25 - (d + 0.5) * t), shingle, Vector3(-0.18, 0, 0))
+		r.position.y += 0.02 * float(k % 2)
+	# arka duvar tahtaları
+	for k in range(9):
+		Vis.box(n, Vector3(0.4, 1.8, 0.05), Vector3(-w * 0.5 + 0.2 + k * 0.4, 0.9, -d * 0.5 - 0.02), light if k % 2 == 0 else wood)
+	# tezgâh + aletler
+	Vis.box(n, Vector3(2.0, 0.08, 0.7), Vector3(-0.5, 0.9, -0.5), light)
+	for lx in [-1.4, 0.4]:
+		for lz in [-0.8, -0.2]:
+			Vis.box(n, Vector3(0.07, 0.9, 0.07), Vector3(lx, 0.45, lz), wood)
+	Vis.box(n, Vector3(0.5, 0.05, 0.05), Vector3(-0.7, 0.97, -0.5), Vis.mat(Color(0.5, 0.5, 0.52), 0.4, 0.7))
+	Vis.cyl(n, 0.025, 0.025, 1.4, Vector3(1.2, 0.8, -0.95), wood, Vector3(0.15, 0, 0.1), 6)
+	Vis.box(n, Vector3(0.28, 0.32, 0.03), Vector3(1.25, 0.15, -0.93), Vis.mat(Color(0.45, 0.45, 0.47), 0.5, 0.6))
+	var sack := Vis.mat(Color(0.66, 0.56, 0.4), 1.0)
+	for k in range(3):
+		Vis.sphere(n, 0.3, Vector3(1.0 + (k % 2) * 0.45, 0.28, 0.3 - k * 0.35), sack, Vector3(1.0, 0.95, 0.8), 8)
+	_solid(at, Vector3(w + 0.3, 2.2, d + 0.3), rot)
+
+
+## Sırta yaslı küçük depo sundurması: sandık, çuval, tahta yığını
+func _lean_to(at: Vector3, rot: float) -> void:
+	var n := Node3D.new()
+	n.position = at
+	n.rotation.y = rot
+	root.add_child(n)
+	var wood := Vis.wood_material(false)
+	var light := Vis.wood_material(true)
+	var shingle := Vis.mat(Color(0.34, 0.21, 0.14), 0.9)
+	for x in [-1.3, 1.3]:
+		Vis.box(n, Vector3(0.12, 2.0, 0.12), Vector3(x, 1.0, 0.8), wood)
+	Vis.box(n, Vector3(3.0, 0.1, 0.1), Vector3(0, 2.0, 0.8), wood)
+	Vis.box(n, Vector3(3.2, 0.06, 2.1), Vector3(0, 2.15, 0.0), shingle, Vector3(-0.25, 0, 0))
+	for k in range(7):
+		Vis.box(n, Vector3(0.4, 2.3, 0.05), Vector3(-1.2 + k * 0.4, 1.15, -0.85), light if k % 2 == 0 else wood)
+	for k in range(3):
+		Vis.box(n, Vector3(0.6, 0.5, 0.55), Vector3(-0.8 + k * 0.65, 0.25 + (0.5 if k == 1 else 0.0), -0.4), light, Vector3(0, 0.08 * k, 0))
+	var sack := Vis.mat(Color(0.64, 0.55, 0.4), 1.0)
+	Vis.sphere(n, 0.32, Vector3(0.9, 0.3, 0.3), sack, Vector3(1.0, 0.9, 0.8), 8)
+	_solid(at, Vector3(3.0, 2.0, 2.0), rot)
+
+
+## İki tekerlekli, kerpiç yüklü ahşap araba (süs)
+func _brick_cart(at: Vector3, rot: float) -> void:
+	var n := Node3D.new()
+	n.position = at
+	n.rotation.y = rot
+	root.add_child(n)
+	var wood := Vis.wood_material(false)
+	var light := Vis.wood_material(true)
+	Vis.box(n, Vector3(1.6, 0.08, 1.1), Vector3(0, 0.62, 0), light)
+	for sz in [-1.0, 1.0]:
+		Vis.box(n, Vector3(1.6, 0.3, 0.06), Vector3(0, 0.8, sz * 0.55), wood)
+		var wh := Vis.cyl(n, 0.48, 0.48, 0.08, Vector3(0.1, 0.48, sz * 0.66), wood, Vector3(PI * 0.5, 0, 0), 14)
+		Vis.cyl(n, 0.1, 0.1, 0.1, Vector3(0.1, 0.48, sz * 0.67), Vis.mat(Color(0.2, 0.2, 0.2), 0.5, 0.6), Vector3(PI * 0.5, 0, 0), 8)
+	Vis.box(n, Vector3(1.4, 0.06, 0.06), Vector3(-1.4, 0.55, 0.35), wood, Vector3(0, 0, 0.15))
+	Vis.box(n, Vector3(1.4, 0.06, 0.06), Vector3(-1.4, 0.55, -0.35), wood, Vector3(0, 0, 0.15))
+	var bm := Vis.brick_material(false, 1.0)
+	var mesh := Vis.brick_mesh()
+	for i in range(18):
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		mi.material_override = bm
+		var layer := i / 6
+		var j := i % 6
+		mi.position = Vector3(-0.5 + (j % 3) * 0.5, 0.75 + layer * Vis.BRICK_H, -0.22 + (j / 3) * 0.44)
+		n.add_child(mi)
+	_solid(at, Vector3(2.0, 1.2, 1.5), rot)
+
+
+func _stump(at: Vector3, axe: bool) -> void:
+	var wood := Vis.wood_material(false)
+	Vis.cyl(root, 0.32, 0.36, 0.45, at + Vector3(0, 0.22, 0), wood, Vector3.ZERO, 10)
+	Vis.cyl(root, 0.3, 0.3, 0.02, at + Vector3(0, 0.455, 0), Vis.wood_material(true), Vector3.ZERO, 10)
+	if axe:
+		Vis.cyl(root, 0.025, 0.025, 0.8, at + Vector3(0.05, 0.75, 0), wood, Vector3(0, 0, 0.35), 6)
+		Vis.box(root, Vector3(0.22, 0.14, 0.03), at + Vector3(0.12, 0.52, 0), Vis.mat(Color(0.45, 0.45, 0.47), 0.4, 0.7), Vector3(0, 0, 0.35))
+	_solid(at, Vector3(0.7, 0.5, 0.7))
+
+
+## Çimenlerde küçük kır çiçekleri (beyaz, sarı, mor)
+func _flowers(zones: Array) -> void:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var sm := SphereMesh.new()
+	sm.radius = 0.045
+	sm.height = 0.06
+	sm.radial_segments = 6
+	sm.rings = 3
+	mm.mesh = sm
+	var pts: Array = []
+	var tries := 0
+	while pts.size() < 700 and tries < 8000:
+		tries += 1
+		var c := Vector2(rng.randf_range(-30.0, 30.0), rng.randf_range(-40.0, 24.0))
+		if _is_dirt(c, zones):
+			continue
+		var cnt := rng.randi_range(3, 7)
+		for k in range(cnt):
+			pts.append([c + Vector2(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.6, 0.6)), k])
+	mm.instance_count = pts.size()
+	var cols := [Color(0.98, 0.97, 0.92), Color(0.98, 0.86, 0.3), Color(0.72, 0.6, 0.92), Color(0.95, 0.95, 0.95)]
+	for i in range(pts.size()):
+		var p2: Vector2 = pts[i][0]
+		mm.set_instance_transform(i, Transform3D(Basis(), Vector3(p2.x, rng.randf_range(0.12, 0.22), p2.y)))
+		mm.set_instance_color(i, cols[(i / 5) % cols.size()])
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.8
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
 
 
 # ------------------------------------------------------------------ kale

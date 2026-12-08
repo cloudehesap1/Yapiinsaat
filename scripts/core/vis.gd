@@ -270,8 +270,8 @@ const GROUND_SHADER := """
 shader_type spatial;
 uniform sampler2D noise_a : repeat_enable, filter_linear_mipmap;
 uniform sampler2D noise_b : repeat_enable, filter_linear_mipmap;
-uniform vec3 grass1 : source_color = vec3(0.3, 0.37, 0.17);
-uniform vec3 grass2 : source_color = vec3(0.2, 0.27, 0.11);
+uniform vec3 grass1 : source_color = vec3(0.3, 0.41, 0.16);
+uniform vec3 grass2 : source_color = vec3(0.2, 0.31, 0.1);
 uniform vec3 dryg : source_color = vec3(0.5, 0.45, 0.26);
 uniform vec3 dirt : source_color = vec3(0.43, 0.34, 0.24);
 uniform vec4 zones[24];
@@ -332,8 +332,8 @@ void fragment() {
 const GRASS_SHADER := """
 shader_type spatial;
 render_mode cull_disabled, shadows_disabled;
-uniform vec3 base_c : source_color = vec3(0.17, 0.23, 0.09);
-uniform vec3 tip_c : source_color = vec3(0.48, 0.52, 0.26);
+uniform vec3 base_c : source_color = vec3(0.16, 0.26, 0.08);
+uniform vec3 tip_c : source_color = vec3(0.46, 0.58, 0.22);
 varying float h;
 varying vec3 tint;
 void vertex() {

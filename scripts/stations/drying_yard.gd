@@ -7,6 +7,7 @@ extends Interactable
 const COLS := 8
 const DX := 0.64
 const DZ := 0.44
+const RACK_H := 0.34
 
 enum Slot { EMPTY, RESERVED, DRYING, DRY, TAKEN }
 
@@ -29,7 +30,7 @@ func _ready() -> void:
 	add_child(_mm)
 	_rebuild()
 	Vis.label(self, "KURUTMA ALANI", Vector3(0, 0.9, 0))
-	_timer_label = Vis.label(self, "", Vector3(0, 0.25, -DZ * 3.0 - 0.6), "info", 14.0)
+	_timer_label = Vis.label(self, "", Vector3(0, 0.75, -DZ * 3.0 - 0.6), "info", 14.0)
 
 
 func _rebuild() -> void:
@@ -42,10 +43,23 @@ func _rebuild() -> void:
 			slots.append({"s": Slot.EMPTY, "t": 0.0})
 	for c in _mats.get_children():
 		c.queue_free()
-	var straw := Vis.straw_material()
+	# yükseltilmiş ahşap kurutma rafları (çıtalı tabla, ayaklar, alt kuşak)
+	var wood := Vis.wood_material(false)
+	var light := Vis.wood_material(true)
+	var L := COLS * DX + 0.24
 	for r in range(rows):
 		var z := _row_z(r)
-		Vis.box(_mats, Vector3(COLS * DX + 0.2, 0.02, DZ - 0.04), Vector3(0, 0.01, z), straw, Vector3.ZERO, false)
+		for k in range(4):
+			Vis.box(_mats, Vector3(L, 0.035, DZ * 0.2), Vector3(0, RACK_H - 0.018, z - DZ * 0.33 + k * DZ * 0.22), light)
+		for sx in [-1.0, 1.0]:
+			Vis.box(_mats, Vector3(L, 0.07, 0.05), Vector3(0, RACK_H - 0.07, z + sx * (DZ * 0.5 - 0.04)), wood)
+		for lx in [-L * 0.5 + 0.06, 0.0, L * 0.5 - 0.06]:
+			for sz in [-1.0, 1.0]:
+				Vis.box(_mats, Vector3(0.06, RACK_H, 0.06), Vector3(lx, RACK_H * 0.5, z + sz * (DZ * 0.5 - 0.05)), wood)
+		Vis.box(_mats, Vector3(L - 0.1, 0.04, 0.04), Vector3(0, 0.1, z), wood)
+	# raflar katıdır: içinden geçilmez (kenarlardan dizilir/toplanır)
+	var sb := Vis.static_box(_mats, Vector3(L, 0.5, rows * DZ), Vector3(0, 0.25, 0))
+	sb.collision_layer = 4
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
@@ -66,7 +80,7 @@ func _row_z(r: int) -> float:
 func slot_local(i: int) -> Vector3:
 	var c := i % COLS
 	var r := i / COLS
-	return Vector3((c - (COLS - 1) * 0.5) * DX, 0.02 + Vis.BRICK_H * 0.5, _row_z(r))
+	return Vector3((c - (COLS - 1) * 0.5) * DX, RACK_H + 0.005 + Vis.BRICK_H * 0.5, _row_z(r))
 
 
 func slot_world(i: int) -> Vector3:

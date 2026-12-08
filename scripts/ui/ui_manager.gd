@@ -313,7 +313,7 @@ func _build_hud() -> void:
 	_toast_pill = PanelContainer.new()
 	_toast_pill.add_theme_stylebox_override("panel", UITheme.box(Color(0.1, 0.075, 0.05, 0.93), UITheme.LINE_SOFT, 18, 1, 18))
 	_toast_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_anchor(_toast_pill, 0.5, 0, -40, 160, 80, 36)
+	_anchor(_toast_pill, 0.5, 0, -40, 172, 80, 36)
 	_toast_pill.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_toast_pill.visible = false
 	_hud.add_child(_toast_pill)
@@ -322,7 +322,7 @@ func _build_hud() -> void:
 	_banner = PanelContainer.new()
 	_banner.add_theme_stylebox_override("panel", UITheme.box(Color(0.16, 0.12, 0.07, 0.95), UITheme.GOLD, 12, 1, 20))
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_anchor(_banner, 0.5, 0, -60, 104, 120, 46)
+	_anchor(_banner, 0.5, 0, -60, 118, 120, 46)
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_banner.visible = false
 	_hud.add_child(_banner)
@@ -385,86 +385,46 @@ func show_letterbox(on: bool, title: String) -> void:
 
 ## Ustanın başının üstündeki konuşma baloncuğu (yeni başlayanlara ne yapacağını söyler)
 func _build_bubble() -> void:
+	# Uyarılar baloncukla değil, ekranın üstünde ince bir şeritte yazar
 	_bubble = PanelContainer.new()
-	var st := StyleBoxFlat.new()
-	st.bg_color = Color(0.98, 0.95, 0.88, 0.97)
-	st.border_color = Color(0.78, 0.6, 0.34)
-	st.set_border_width_all(2)
-	st.set_corner_radius_all(16)
-	st.content_margin_left = 13
-	st.content_margin_right = 13
-	st.content_margin_top = 6
-	st.content_margin_bottom = 7
-	st.shadow_color = Color(0, 0, 0, 0.3)
-	st.shadow_size = 6
-	st.shadow_offset = Vector2(0, 3)
-	_bubble.add_theme_stylebox_override("panel", st)
+	_bubble.add_theme_stylebox_override("panel", UITheme.box(Color(0.1, 0.075, 0.05, 0.9), Color(0.86, 0.68, 0.4, 0.75), 14, 1, 16))
 	_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bubble.visible = false
+	_anchor(_bubble, 0.5, 0, -40, 72, 80, 34)
+	_bubble.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_hud.add_child(_bubble)
-	_bubble_lbl = UITheme.label(_bubble, "", 16, Color(0.24, 0.15, 0.08), "title_semi")
-	_bubble_lbl.remove_theme_color_override("font_shadow_color")
+	_bubble_lbl = UITheme.label(_bubble, "", 16, Color(1.0, 0.9, 0.72), "medium")
 	_bubble_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var tail := BubbleTail.new()
-	tail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tail.size = Vector2(1, 1)
-	_hud.add_child(tail)
-	_bubble.set_meta("tail", tail)
 
 
-## Baloncuğun ustayı gösteren kuyruğu
-class BubbleTail extends Control:
-	func _draw() -> void:
-		var c := Vector2.ZERO
-		draw_colored_polygon(PackedVector2Array([c + Vector2(-13, -2), c + Vector2(13, -2), c + Vector2(0, 15)]), Color(0.98, 0.95, 0.88, 0.97))
-		draw_polyline(PackedVector2Array([c + Vector2(-13, 0), c + Vector2(0, 16), c + Vector2(13, 0)]), Color(0.78, 0.6, 0.34), 2.0, true)
+var _cur_reason := ""
 
 
 func _update_bubble() -> void:
-	var tail := _bubble.get_meta("tail") as Control
 	var tut: Tutorial = world.get("tutorial")
-	var txt := ""
+	var tip := ""
 	if tut != null and tut.active() and not _modal_open:
-		txt = tut.bubble()
-	var cam := get_viewport().get_camera_3d()
-	if txt == "" or cam == null or player.rig == null or not player.rig.ok:
-		_bubble.visible = false
-		tail.visible = false
-		_bubble_text = ""
-		return
-	var head := player.rig.head_world() + Vector3(0, 0.55, 0)
-	if cam.is_position_behind(head):
-		_bubble.visible = false
-		tail.visible = false
-		return
-	if txt != _bubble_text:
-		_bubble_text = txt
+		tip = tut.bubble()
+	if tip != _bubble_text:
+		_bubble_text = tip
 		_bubble_since = 0.0
+	_bubble_since += get_process_delta_time()
+	# öncelik: etkileşimin neden yapılamadığı; yoksa öğreticinin kısa yönlendirmesi (birkaç saniye)
+	var txt := _cur_reason
+	if txt == "" and tip != "" and _bubble_since < 3.6:
+		txt = tip
+	if txt == "" or _modal_open:
+		_bubble.visible = false
+		return
+	if _bubble_lbl.text != txt or not _bubble.visible:
 		_bubble_lbl.text = txt
 		_bubble.reset_size()
-		_bubble.modulate.a = 0.0
-		var tw := _bubble.create_tween()
-		tw.tween_property(_bubble, "modulate:a", 1.0, 0.2)
-	# baloncuk yalnızca yönlendirme değişince kısa süre görünür (ekranı kaplamaz)
-	_bubble_since += get_process_delta_time()
-	if _bubble_since > 3.6:
-		_bubble.visible = false
-		tail.visible = false
-		return
+		_bubble.offset_left = -_bubble.size.x * 0.5
+		_bubble.offset_right = _bubble.size.x * 0.5
+		if not _bubble.visible:
+			_bubble.modulate.a = 0.0
+			_bubble.create_tween().tween_property(_bubble, "modulate:a", 1.0, 0.18)
 	_bubble.visible = true
-	tail.visible = true
-	var sz := _bubble.size
-	var p := cam.unproject_position(head)
-	var vs := get_viewport().get_visible_rect().size
-	var pos := p - Vector2(sz.x * 0.5, sz.y + 18)
-	pos.x = clampf(pos.x, 12, vs.x - sz.x - 12)
-	pos.y = clampf(pos.y, 110, vs.y - sz.y - 120)
-	# hafif süzülme
-	pos.y += sin(Time.get_ticks_msec() * 0.003) * 3.0
-	_bubble.position = pos
-	tail.position = Vector2(clampf(p.x, pos.x + 22, pos.x + sz.x - 22), pos.y + sz.y)
-	tail.modulate.a = _bubble.modulate.a
-	tail.queue_redraw()
 
 
 func _joy_home() -> Vector2:
@@ -766,15 +726,8 @@ func show_toast(t: String) -> void:
 
 
 func _set_reason(t: String) -> void:
-	if t == "":
-		_reason_pill.visible = false
-		return
-	if not _reason_pill.visible or _reason_pill.get_meta("t", "") != t:
-		_reason_pill.set_meta("t", t)
-		_reason_pill.visible = true
-		_reason_pill.reset_size()
-		_reason_pill.offset_left = _reason_pill.offset_right - _reason_pill.size.x
-		_reason_pill.offset_top = _reason_pill.offset_bottom - _reason_pill.size.y
+	_cur_reason = t
+	_reason_pill.visible = false
 
 
 func _on_task_done(_s: int, title: String) -> void:
@@ -1386,6 +1339,9 @@ func _update_tags(delta: float) -> void:
 		for n in get_tree().get_nodes_in_group("world_tags"):
 			var tg0 := n as WorldTag
 			if tg0 == null or tg0.text == "" or not tg0.is_visible_in_tree():
+				continue
+			# istasyon adları (kuyu, toprak, saman…) yazılmaz; yalnız kısa durum bilgileri
+			if tg0.kind == "station":
 				continue
 			var wp0 := tg0.global_position
 			list.append([Vector2(wp0.x - pp.x, wp0.z - pp.z).length(), tg0])

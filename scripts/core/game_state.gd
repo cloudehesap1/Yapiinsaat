@@ -188,7 +188,7 @@ func skill_effect(id: String, lv: int) -> String:
 		"silindir_hat": return "Hat yok" if lv == 0 else ["", "Hat kuruldu", "Hız %175", "Kapasite ×2", "Toplayıcı kol + uzun hat"][lv]
 		"el_arabasi": return "El arabası yok" if lv == 0 else "Araba %d kerpiç" % CART_CAPS[lv]
 		"yuk_arabasi": return "Yok" if lv == 0 else "Yük arabası %d kerpiç" % BIG_CART_CAPS[lv]
-		"hizli_kosu": return "Hızlı koşu kapalı" if lv <= 0 else "Hızlı koşu %%%d" % int(100 * sprint_speed() / 3.5)
+		"hizli_kosu": return "Hızlı koşu kapalı" if lv <= 0 else "Hızlı koşu %%%d" % int(100 * sprint_speed() / 3.2)
 		"hizli_karistirma": return "Karıştırma hızı %%%d" % int(100 * (1.0 + 0.2 * lv))
 		"hizli_kaliplama": return "Kalıplama hızı %%%d" % int(100 * (1.0 + 0.15 * lv))
 		"camur_tasima": return "%d kalıplık çamur" % (1 + lv)
@@ -219,8 +219,8 @@ func dry_time() -> float: return 24.0 * (1.0 - 0.13 * skill("hizli_kurutma"))
 func carry_cap() -> int: return 10 + 2 * skill("guclu_kollar")
 func move_speed_mult() -> float: return 1.0 + 0.03 * skill("hizli_kosu")
 func can_sprint() -> bool: return skill("hizli_kosu") > 0
-## Hızlı koşu hızı (m/sn): ilk seviye 4.6, her seviye +0.3
-func sprint_speed() -> float: return 4.3 + 0.3 * skill("hizli_kosu")
+## Hızlı koşu hızı (m/sn): ilk seviye 4.0, her seviye +0.15 (koşu 3.2)
+func sprint_speed() -> float: return 3.85 + 0.15 * skill("hizli_kosu")
 func has_cart() -> bool: return skill("el_arabasi") > 0
 func cart_tier() -> int: return 5 + skill("yuk_arabasi") if skill("yuk_arabasi") > 0 else skill("el_arabasi")
 func cart_cap() -> int:

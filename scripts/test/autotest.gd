@@ -196,7 +196,7 @@ func _phase1() -> void:
 	_log("Çardak, kova direği, kerpiç deposu ve boş tabela kaldırıldı", world.get("pergola") == null and world.get("store") == null and get_tree().root.find_children("Pergola", "", true, false).is_empty(), "")
 	var yd: DryingYard = world.get("yard")
 	var m0: MoldStation = world.get("molds")[0]
-	_log("Kalıp tezgâhı kurutma alanının yanında", absf(m0.global_position.x - (yd.global_position.x + DryingYard.COLS * DryingYard.DX * 0.5)) < 3.5 and absf(m0.global_position.z - yd.global_position.z) < 1.0, str(m0.global_position))
+	_log("Kalıp tezgâhı kurutma alanının yanında", Vector2(m0.global_position.x - yd.global_position.x, m0.global_position.z - yd.global_position.z).length() < 4.5, str(m0.global_position))
 	_log("Menüde usta teknede çamur karıyor", ms != null and ms.active and p.rig.anim_player.current_animation == "mix_mud" and ms._hoe.visible, "anim=%s" % p.rig.anim_player.current_animation)
 	_log("Sahnede 3D yazı yok (etiketler 2D)", get_tree().root.find_children("*", "Label3D", true, false).is_empty(), "")
 	await _shot("menu")
@@ -228,10 +228,10 @@ func _phase1() -> void:
 	fwd_g.y = 0
 	_log("Yön oku kovayı gösteriyor", guide.visible and fwd_g.normalized().dot(to_t.normalized()) > 0.9, "")
 	_log("Ekranda hedef işareti ve mesafe", ui._waypoint.visible and ui._waypoint._lbl.text.ends_with(" m"), ui._waypoint._lbl.text)
-	_log("Kısa baloncuk görünüyor", ui._bubble.visible and ui._bubble_lbl.text.length() < 28, "'%s'" % ui._bubble_lbl.text)
+	_log("Üstte kısa uyarı görünüyor (baloncuk yok)", ui._bubble.visible and ui._bubble_lbl.text.length() < 28, "'%s'" % ui._bubble_lbl.text)
 	await _shot("hud_start")
 	await _wait(4.0)
-	_log("Baloncuk birkaç saniye sonra kendiliğinden kapanır", not ui._bubble.visible, "")
+	_log("Uyarı birkaç saniye sonra kendiliğinden kapanır", not ui._bubble.visible, "")
 	_log("Karakter: Mixamo FBX yüklendi", rig != null and rig.ok and lib != null and lib.missing.is_empty(), "klip=%d" % lib.library.get_animation_list().size())
 	var gs_run := float(lib.ground_speed.get("run", 0.0)) * rig.world_scale if lib != null else 0.0
 	var gs_carry := float(lib.ground_speed.get("carry_run", 0.0)) * rig.world_scale if lib != null else 0.0
@@ -291,8 +291,7 @@ func _phase1() -> void:
 	_log("Kovada toprak", p.inv.kind == BrickInventory.Kind.SOIL, "")
 	await _go_use(tr, ["pour_mud"], "Toprağı tekneye döker")
 	# çardak direklerinin ve kuyunun yanından dolaşarak samana
-	await _walk_to(Vector3(-10.0, 0, 5.2), 1.0, 0.4, 15.0)
-	await _walk_to(Vector3(-10.0, 0, 1.5), 1.0, 0.4, 15.0)
+	await _walk_to(Vector3(-9.4, 0, 5.6), 1.0, 0.4, 15.0)
 	await _go_use(straw, ["pick_up"], "Saman alır")
 	_log("Kucakta saman", p.inv.kind == BrickInventory.Kind.STRAW, "")
 	await _go_use(tr, ["put_down"], "Samanı tekneye ekler")
@@ -312,9 +311,8 @@ func _phase1() -> void:
 	await _go_use(tr, ["scoop"], "Kovayla tekneden çamur alır")
 	_log("Kovada çamur", p.inv.kind == BrickInventory.Kind.MUD and tr.mud == 1, "")
 	var mold: MoldStation = world.get("molds")[0]
-	await _walk_to(Vector3(-4.0, 0, 0.5), 1.0, 0.5, 15.0)
-	await _walk_to(Vector3(6.4, 0, 0.6), 1.0, 0.5, 20.0)
-	await _walk_to(mold.global_position + Vector3(-1.0, 0, 0.0), 0.5, 0.45)
+	await _walk_to(Vector3(-3.5, 0, 5.9), 1.0, 0.5, 15.0)
+	await _walk_to(mold.global_position + Vector3(0, 0, 1.05), 0.5, 0.45)
 	var t0 := Time.get_ticks_msec()
 	await _do_interact(mold, ["pour_mud", "fill_mold"], "Kalıba döker ve doldurur")
 	var pour_ms_1 := Time.get_ticks_msec() - t0
@@ -323,6 +321,8 @@ func _phase1() -> void:
 	_log("Eğitim 4 → 5 (Kerpiçleri kurut)", tut.step() == 4, tut.title())
 	await _do_interact(mold, ["pick_up_brick"], "Yaş kerpiçleri alır")
 	var yard: DryingYard = world.get("yard")
+	await _walk_to(Vector3(1.5, 0, 5.7), 1.0, 0.5, 10.0)
+	await _walk_to(Vector3(1.5, 0, 3.6), 1.0, 0.5, 10.0)
 	await _walk_to(yard.global_position + Vector3(0, 0, 1.3), 1.0, 0.5)
 	var n_wet := p.inv.count
 	await _do_interact(yard, ["place_brick"], "Kurumaya dizer")
@@ -350,11 +350,19 @@ func _phase1() -> void:
 	var lc := Camera3D.new()
 	world.add_child(lc)
 	lc.fov = 58.0
-	lc.global_position = Vector3(1.0, 4.2, -5.5)
-	lc.look_at(Vector3(4.5, 0.0, 3.0), Vector3.UP)
+	lc.global_position = Vector3(8.86, 3.85, 7.98)
+	lc.look_at(Vector3(3.0, 1.45, 5.0), Vector3.UP)
 	lc.make_current()
 	await _frames(6)
-	await _shot("layout")
+	await _shot("layout_molds")
+	lc.global_position = Vector3(-18.2, 5.96, 12.5)
+	lc.look_at(Vector3(-11.6, 1.45, 7.6), Vector3.UP)
+	await _frames(6)
+	await _shot("layout_straw")
+	lc.global_position = Vector3(0.5, 9.0, 18.0)
+	lc.look_at(Vector3(-1.0, 0.0, 2.0), Vector3.UP)
+	await _frames(6)
+	await _shot("layout_overview")
 	p.camera.make_current()
 	lc.queue_free()
 	var money_a := Game.money
@@ -479,8 +487,8 @@ func _phase1() -> void:
 	await _go_use(tr, ["scoop"], "Çift kovayla çamur alır")
 	_log("Çift Kova: 2 kalıplık çamur", p.inv.kind == BrickInventory.Kind.MUD and p.inv.count == 2, "çamur=%d" % p.inv.count)
 	var mold2: MoldStation = world.get("molds")[1]
-	await _walk_to(Vector3(-3.0, 0, 4.2), 1.0, 0.5, 15.0)
-	await _walk_to(mold2.global_position + Vector3(-1.0, 0, 0.0), 0.5, 0.45, 30.0)
+	await _walk_to(Vector3(-3.5, 0, 5.9), 1.0, 0.5, 15.0)
+	await _walk_to(mold2.global_position + Vector3(0, 0, 1.05), 0.5, 0.45, 30.0)
 	t0 = Time.get_ticks_msec()
 	await _do_interact(mold2, ["pour_mud", "fill_mold"], "Kalıba döker (Hızlı Kalıplama sonrası)")
 	var pour_ms_2 := Time.get_ticks_msec() - t0

@@ -17,9 +17,18 @@ var _wet: Array[MeshInstance3D] = []
 var _fill_level := 0.0
 var _frame_home := Vector3(0, 0.07, 0)
 var _pour_tw: Tween
+var _body: StaticBody3D
+
+
+func _notification(what: int) -> void:
+	# gizli (henüz alınmamış) tezgâh yolu kapatmasın
+	if what == NOTIFICATION_VISIBILITY_CHANGED and _body != null:
+		_body.collision_layer = 4 if is_visible_in_tree() else 0
 
 
 func _ready() -> void:
+	_body = Vis.static_box(self, Vector3(0.85, 0.4, 1.3), Vector3(0, 0.2, 0))
+	_body.collision_layer = 4 if visible else 0
 	radius = 1.55
 	title = "Ahşap Kalıp"
 	_build()

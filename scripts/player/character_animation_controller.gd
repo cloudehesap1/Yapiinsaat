@@ -160,7 +160,7 @@ func _update_locomotion(delta: float) -> void:
 				target = "carry_idle"
 		_:
 			if moving:
-				if sprinting and speed > 3.8:
+				if sprinting and speed > 3.6:
 					target = "sprint"
 				elif speed > WALK_MAX:
 					target = "run"

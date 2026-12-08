@@ -2,7 +2,7 @@ extends Node3D
 ## BrickForge ana dünyası: tüm sistemleri kurar ve birbirine bağlar.
 
 const PLAYER_SPAWN := Vector3(0.5, 0, 8.5)
-const MOLD_BASE := Vector3(8.6, 0, 2.2)
+const MOLD_BASE := Vector3(3.0, 0, 4.8)
 const MOLD_STEP := 1.8
 const MAX_MOLDS := 4
 ## Oynanış alanı (usta bu dikdörtgenin dışına çıkamaz)
@@ -131,7 +131,7 @@ func _build_stations() -> void:
 	straw_pile = ResourcePile.new()
 	straw_pile.res = ResourcePile.Res.STRAW
 	straw_pile.name = "StrawPile"
-	straw_pile.position = Vector3(-10.6, 0, -0.9)
+	straw_pile.position = Vector3(-11.6, 0, 7.6)
 	add_child(straw_pile)
 	bucket_hook = BucketHook.new()
 	bucket_hook.name = "BucketHook"
@@ -147,7 +147,7 @@ func _build_stations() -> void:
 		m.name = "Mold%d" % i
 		m.index = i
 		m.cavities = Game.cavities()
-		m.position = MOLD_BASE + Vector3(0, 0, MOLD_STEP * i)
+		m.position = MOLD_BASE + Vector3(MOLD_STEP * i, 0, 0)
 		m.rotation.y = PI * 0.5
 		add_child(m)
 		molds.append(m)
@@ -216,8 +216,9 @@ func _update_zones() -> void:
 	var zones: Array = [
 		Vector4(-8.6, 2.4, 5.0, 1.0),     # tekne + kuyu
 		Vector4(-11.6, 1.6, 3.0, 1.0),
+		Vector4(-11.2, 7.4, 2.4, 0.9),    # saman
 		Vector4(-7.2, 6.6, 2.6, 0.9),     # toprak yığını
-		Vector4(8.6, 4.4, 3.6, 1.0),      # kalıplar (kurutma alanının yanında)
+		Vector4(5.4, 5.0, 3.8, 1.0),      # kalıplar (kurutma alanının yanında)
 		Vector4(3.2, 2.2, 4.6, 1.0),      # kurutma
 		Vector4(6.4, 0.2, 2.6, 0.9),      # hat sehpası
 		Vector4(0.6, 7.6, 2.6, 0.8),      # giriş

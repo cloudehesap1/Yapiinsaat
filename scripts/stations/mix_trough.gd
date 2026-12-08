@@ -41,7 +41,7 @@ func _ready() -> void:
 	_vis = Node3D.new()
 	add_child(_vis)
 	Vis.label(self, "KARIŞTIRMA TEKNESİ", Vector3(0, 1.0, -0.7))
-	_info = Vis.label(self, "", Vector3(0, 0.35, 1.0), "info", 7.0)
+	_info = null
 	# çapa (karıştırırken ustanın elinde)
 	_hoe = Node3D.new()
 	_hoe.top_level = true

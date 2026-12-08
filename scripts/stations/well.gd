@@ -36,10 +36,16 @@ func _rebuild() -> void:
 	var light := Vis.wood_material(true)
 	var band := Vis.mat(Color(0.26, 0.25, 0.24), 0.45, 0.6)
 	var ring_h := 0.8 + (0.2 if lv >= 3 else 0.0)
-	Vis.cyl(_vis, 0.9, 1.0, ring_h, Vector3(0, ring_h * 0.5, 0), stone, Vector3.ZERO, 18)
-	Vis.cyl(_vis, 0.96, 0.96, 0.08, Vector3(0, ring_h + 0.02, 0), Vis.mat(Color(0.4, 0.38, 0.35), 0.95), Vector3.ZERO, 18)
-	var wm := Vis.water_material("small")
-	Vis.cyl(_vis, 0.74, 0.74, 0.03, Vector3(0, ring_h - 0.08, 0), wm, Vector3.ZERO, 18)
+	# içi boş taş bilezik: içeri bakınca karanlık taş duvar ve derindeki su görünür
+	var inner := Vis._shader_mat("stone_well_in", Vis.STONE_SHADER, {"noise_a": Vis.noise_tex(44, 0.05), "c1": Color(0.24, 0.23, 0.2), "c2": Color(0.13, 0.12, 0.1)})
+	var rim := Vis.mat(Color(0.42, 0.4, 0.36), 0.95)
+	var ring := Vis.tube(_vis, 0.7, 0.9, 1.0, ring_h, Vector3.ZERO, stone, inner, rim, 24)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# kuyu dibi: koyu, derin görünen zemin + dalgalı su yüzeyi
+	Vis.cyl(_vis, 0.7, 0.7, 0.02, Vector3(0, 0.06, 0), Vis.mat(Color(0.02, 0.03, 0.03), 1.0), Vector3.ZERO, 24)
+	var wm := Vis.water_material("well")
+	var wsurf := Vis.cyl(_vis, 0.69, 0.69, 0.01, Vector3(0, 0.16, 0), wm, Vector3.ZERO, 24)
+	wsurf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# direkler ve tambur
 	var post_h := 1.75 + ring_h
 	for x in [-0.86, 0.86]:
@@ -80,7 +86,7 @@ func _rebuild() -> void:
 ## 0 = kova kuyunun dibinde, 1 = ağızda
 func _set_bucket_height(k: float) -> void:
 	var top := _drum.position.y - 0.12
-	var low := 0.35
+	var low := 0.22
 	var y := lerpf(low, top - 0.45, k)
 	_rope_bucket.position = Vector3(0, y, 0)
 	var rl := maxf(0.05, top - (y + 0.15))

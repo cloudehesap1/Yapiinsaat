@@ -753,6 +753,13 @@ static func water_material(kind := "still") -> ShaderMaterial:
 			p["wscale"] = 0.35
 			p["alpha"] = 0.88
 			p["deep_c"] = Color(0.05, 0.12, 0.12)
+		"well":
+			p["wscale"] = 1.6
+			p["alpha"] = 0.9
+			p["foam"] = 0.3
+			p["deep_c"] = Color(0.02, 0.06, 0.07)
+			p["shallow_c"] = Color(0.06, 0.13, 0.14)
+			p["sky_c"] = Color(0.35, 0.42, 0.45)
 		"small":
 			p["wscale"] = 1.2
 			p["foam"] = 0.5
@@ -760,3 +767,65 @@ static func water_material(kind := "still") -> ShaderMaterial:
 			p["wscale"] = 0.7
 			p["foam"] = 0.6
 	return _shader_mat("water_" + kind, WATER_SHADER, p)
+
+
+## İçi boş taş bilezik (kuyu ağzı): dış duvar, iç duvar ve üst halka ayrı yüzeyler
+static func tube(parent: Node, r_in: float, r_out_top: float, r_out_bot: float, h: float, pos: Vector3, outer_m: Material, inner_m: Material, rim_m: Material, seg := 20) -> MeshInstance3D:
+	var am := ArrayMesh.new()
+	# 0: dış duvar
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(seg):
+		var a0 := TAU * float(i) / seg
+		var a1 := TAU * float(i + 1) / seg
+		var d0 := Vector3(cos(a0), 0, sin(a0))
+		var d1 := Vector3(cos(a1), 0, sin(a1))
+		var p0b := d0 * r_out_bot
+		var p1b := d1 * r_out_bot
+		var p0t := d0 * r_out_top + Vector3(0, h, 0)
+		var p1t := d1 * r_out_top + Vector3(0, h, 0)
+		# Godot: ön yüz saat yönünde
+		for v in [[p0b, d0, Vector2(float(i) / seg, 1)], [p1t, d1, Vector2(float(i + 1) / seg, 0)], [p0t, d0, Vector2(float(i) / seg, 0)], [p0b, d0, Vector2(float(i) / seg, 1)], [p1b, d1, Vector2(float(i + 1) / seg, 1)], [p1t, d1, Vector2(float(i + 1) / seg, 0)]]:
+			st.set_normal(v[1])
+			st.set_uv(v[2])
+			st.add_vertex(v[0])
+	st.set_material(outer_m)
+	st.commit(am)
+	# 1: iç duvar (normaller içe bakar)
+	var si := SurfaceTool.new()
+	si.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(seg):
+		var a0 := TAU * float(i) / seg
+		var a1 := TAU * float(i + 1) / seg
+		var d0 := Vector3(cos(a0), 0, sin(a0))
+		var d1 := Vector3(cos(a1), 0, sin(a1))
+		var q0b := d0 * r_in
+		var q1b := d1 * r_in
+		var q0t := d0 * r_in + Vector3(0, h, 0)
+		var q1t := d1 * r_in + Vector3(0, h, 0)
+		for v in [[q0b, -d0], [q0t, -d0], [q1t, -d1], [q0b, -d0], [q1t, -d1], [q1b, -d1]]:
+			si.set_normal(v[1])
+			si.set_uv(Vector2(0, 0))
+			si.add_vertex(v[0])
+	si.set_material(inner_m)
+	si.commit(am)
+	# 2: üst halka
+	var sr := SurfaceTool.new()
+	sr.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(seg):
+		var a0 := TAU * float(i) / seg
+		var a1 := TAU * float(i + 1) / seg
+		var d0 := Vector3(cos(a0), 0, sin(a0))
+		var d1 := Vector3(cos(a1), 0, sin(a1))
+		var y := Vector3(0, h, 0)
+		for v in [d0 * r_in + y, d0 * (r_out_top + 0.04) + y, d1 * (r_out_top + 0.04) + y, d0 * r_in + y, d1 * (r_out_top + 0.04) + y, d1 * r_in + y]:
+			sr.set_normal(Vector3.UP)
+			sr.set_uv(Vector2(0, 0))
+			sr.add_vertex(v)
+	sr.set_material(rim_m)
+	sr.commit(am)
+	var mi := MeshInstance3D.new()
+	mi.mesh = am
+	mi.position = pos
+	parent.add_child(mi)
+	return mi

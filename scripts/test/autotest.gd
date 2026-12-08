@@ -259,6 +259,17 @@ func _phase1() -> void:
 	await _go_use(well, ["draw_water"], "Kuyudan ip çekerek su alır")
 	_watch_stream = null
 	_log("Kuyu kovasından ustanın kovasına su akar", _stream_seen, "")
+	# kuyunun içi: yukarıdan bakınca iç duvar ve derindeki su görünür
+	var wcam := Camera3D.new()
+	world.add_child(wcam)
+	wcam.fov = 50.0
+	wcam.global_position = well.global_position + Vector3(1.3, 2.6, 1.3)
+	wcam.look_at(well.global_position + Vector3(0, 0.3, 0), Vector3.UP)
+	wcam.make_current()
+	await _frames(6)
+	await _shot("well_inside")
+	p.camera.make_current()
+	wcam.queue_free()
 	_log("Kovada su", p.inv.kind == BrickInventory.Kind.WATER and p.inv.count == Game.water_per_trip(), "su=%d" % p.inv.count)
 	await _shot("water_bucket")
 	_watch_stream = tr

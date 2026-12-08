@@ -172,6 +172,7 @@ func _count_rigs(n: Node) -> int:
 func _phase1() -> void:
 	var rig := p.rig
 	var lib: AnimLibrary = rig.lib if rig != null else null
+	var tt := 0.0
 	# --- Ana menü
 	_log("Ana menü açıldı (gerçek oyun dünyası arka planda)", world.get("state") == "menu" and (world.get("menu") as MainMenu).visible, "")
 	_log("Yalnızca yaşlı usta var (insan sayısı)", _humans() == 1, "insan=%d" % _humans())
